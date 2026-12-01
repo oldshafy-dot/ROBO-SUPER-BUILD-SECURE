@@ -1038,10 +1038,10 @@ private enum RoboAPI {
 
 
 // Compatibility shims for legacy views still included in the target.
-private struct RoboTheme {
+struct RoboTheme {
     static let red = AIMTheme.purple
 }
 
-private struct RoboBackground: View {
+struct RoboBackground: View {
     var body: some View { AIMWallpaperBackground() }
 }
