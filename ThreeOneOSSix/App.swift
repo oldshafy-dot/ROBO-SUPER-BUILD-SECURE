@@ -181,6 +181,16 @@ class AppState: ObservableObject {
     @Published var exploitStatus: ExploitStatus = .notStarted
     @Published var kernelExploitRunning = false
 
+    var isSupported: Bool {
+        ExploitSupportPolicy.isSupported(
+            major: AppInfo.versionTuple.major,
+            minor: AppInfo.versionTuple.minor,
+            patch: AppInfo.versionTuple.patch,
+            build: AppInfo.osBuild,
+            isA10: DeviceCPU.isA10
+        )
+    }
+
     var kernelExploitApplicable: Bool {
         KernelExploit.isApplicable(
             major: AppInfo.versionTuple.major,
