@@ -179,8 +179,6 @@ struct ThreeOneOSSixApp: App {
 
 class AppState: ObservableObject {
     @Published var exploitStatus: ExploitStatus = .notStarted
-    @Published var unsupportedMessage: String?
-
     /// Same storage key as the `@AppStorage` in `ThreeOneOSSixApp`. AppState
     /// is a plain class, so it cannot read the struct's property directly —
     /// it resolves the language from the shared defaults instead.
@@ -200,8 +198,6 @@ class AppState: ObservableObject {
         )
     }
 
-    var isSupported: Bool { unsupportedMessage == nil }
-
     func detectSupport() {
         let v = AppInfo.versionTuple
         let supported = ExploitSupportPolicy.isSupported(
@@ -217,25 +213,9 @@ class AppState: ObservableObject {
         }
 #endif
 
-        if !supported {
-            // The explanation lives in RejectionReason so onboarding can show
-            // the identical copy without a second hand-maintained copy drifting
-            // the moment a version boundary moves.
-            if let reason = RejectionReason.make(
-                major: v.major,
-                minor: v.minor,
-                patch: v.patch,
-                build: AppInfo.osBuild,
-                osVersion: "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild))",
-                isA10: DeviceCPU.isA10
-            ) {
-                unsupportedMessage = language.text(reason.key, reason.arguments)
-            }
-        }
-        if let unsupportedMessage {
-            exploitStatus = .unsupported(unsupportedMessage)
-            return
-        }
+        // Do not block app startup for OS versions outside the exploit policy.
+        // The exploit policy itself remains unchanged and still gates exploit use.
+        guard supported else { return }
 
         let applicable = KernelExploit.isApplicable(
             major: v.major,
