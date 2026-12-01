@@ -5,12 +5,12 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>3106</string>
+	<string>AIM CORE</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>3106 Patch Package</string>
+			<string>AIM CORE Patch Package</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSHandlerRank</key>
@@ -22,7 +22,7 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>3106 Config Package</string>
+			<string>AIM CORE Config Package</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSHandlerRank</key>
@@ -66,9 +66,9 @@
 	<key>MinimumOSVersion</key>
 	<string>16.0</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>3106 needs access to documents.</string>
+	<string>AIM CORE needs access to documents.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>3106 uses the local network to transfer files to and from this device over Wi-Fi.</string>
+	<string>AIM CORE uses the local network to transfer files to and from this device over Wi-Fi.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>3106 needs access to photos for wallpaper customization.</string>
 	<key>UIApplicationSceneManifest</key>
