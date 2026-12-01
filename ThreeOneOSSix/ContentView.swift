@@ -1634,7 +1634,7 @@ private struct KeyActivationView: View {
 
 // MARK: - API
 
-private enum RoboAPI {    static let baseURL = URL(string: "https://shafaydashexternal.lovable.app")!
+private enum RoboAPI {    static let baseURL = URL(string: "https://shafayauth.lovable.app")!
     static let productHeaderValue = "ROBO"
 
     struct ActivationStart: Decodable {
@@ -1770,7 +1770,7 @@ private enum RoboAPI {    static let baseURL = URL(string: "https://shafaydashex
 
     private static func fetchPatchManifest(category: String) async throws -> [ParsedPatchOption] {
         guard var components = URLComponents(
-            string: "https://shafaykeyauthadmin.lovable.app/api/public/v1/patch/options"
+            string: "https://shafayauth.lovable.app/api/public/v1/patch/options"
         ) else {
             throw RoboAPIError.invalidResponse
         }
@@ -1992,7 +1992,7 @@ private enum RoboAPI {    static let baseURL = URL(string: "https://shafaydashex
             throw RoboAPIError.server("Please enter a license key.")
         }
 
-        guard let url = URL(string: "https://shafaykeyauthadmin.lovable.app/api/public/v1/verify-license") else {
+        guard let url = URL(string: "https://shafayauth.lovable.app/api/public/v1/verify-license") else {
             throw RoboAPIError.invalidResponse
         }
 
@@ -2229,7 +2229,7 @@ private final class RoboOnlineContentStore: ObservableObject {
     }
 
     private static func fetchOptions(category: String) async throws -> [PatchOption] {
-        guard let url = URL(string: "https://shafaykeyauthadmin.lovable.app/api/public/v1/patch/options?category=\(category)") else {
+        guard let url = URL(string: "https://shafayauth.lovable.app/api/public/v1/patch/options?category=\(category)") else {
             throw RoboAPIError.invalidResponse
         }
         var request = URLRequest(url: url)
