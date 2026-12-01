@@ -179,13 +179,6 @@ struct ThreeOneOSSixApp: App {
 
 class AppState: ObservableObject {
     @Published var exploitStatus: ExploitStatus = .notStarted
-    /// Same storage key as the `@AppStorage` in `ThreeOneOSSixApp`. AppState
-    /// is a plain class, so it cannot read the struct's property directly —
-    /// it resolves the language from the shared defaults instead.
-    private var language: AppLanguage {
-        AppLanguage(rawValue: UserDefaults.standard.string(forKey: AppLanguage.storageKey) ?? "")
-            ?? .english
-    }
     @Published var kernelExploitRunning = false
 
     var kernelExploitApplicable: Bool {
@@ -200,22 +193,11 @@ class AppState: ObservableObject {
 
     func detectSupport() {
         let v = AppInfo.versionTuple
-        let supported = ExploitSupportPolicy.isSupported(
-            major: v.major,
-            minor: v.minor,
-            patch: v.patch,
-            build: AppInfo.osBuild,
-            isA10: DeviceCPU.isA10
-        )
 #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("--simulate-access") {
             exploitStatus = .success(method: "Simulator preview")
         }
 #endif
-
-        // Do not block app startup for OS versions outside the exploit policy.
-        // The exploit policy itself remains unchanged and still gates exploit use.
-        guard supported else { return }
 
         let applicable = KernelExploit.isApplicable(
             major: v.major,
