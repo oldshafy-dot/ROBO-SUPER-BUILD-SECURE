@@ -85,94 +85,45 @@ struct ThreeOneOSSixApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                ContentView()
-                    .environmentObject(appState)
-                    .environmentObject(patchDraftCoordinator)
-                    .environmentObject(fileOperationCoordinator)
-                    .environmentObject(patchStore)
-                    .environmentObject(repositoryStore)
-                    .environmentObject(migrationTaskCenter)
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
-                    .opacity(showOnboarding ? 0 : 1)
-                    .allowsHitTesting(!showOnboarding)
-
-                if showOnboarding {
-                    OnboardingView {
-                        OnboardingStore.markCompleted()
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
-                            showOnboarding = false
-                        }
-                        appState.detectSupport()
-                        checkForUpdate()
-                    }
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .opacity.combined(with: .scale(scale: 0.98))
+            ContentView()
+                .environmentObject(appState)
+                .environmentObject(patchDraftCoordinator)
+                .environmentObject(fileOperationCoordinator)
+                .environmentObject(patchStore)
+                .environmentObject(repositoryStore)
+                .environmentObject(migrationTaskCenter)
+                .environment(\.appLanguage, language)
+                .environment(\.locale, language.locale)
+                .alert(
+                    language.text("config.import_error.title"),
+                    isPresented: .init(
+                        get: { configImportError != nil },
+                        set: { if !$0 { configImportError = nil } }
                     )
-                    .zIndex(1)
+                ) {
+                    Button(language.text("common.ok"), role: .cancel) {
+                        configImportError = nil
+                    }
+                } message: {
+                    Text(configImportError ?? "")
                 }
-            }
-            .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
-            .sheet(isPresented: $showAttribution) {
-                DisplayAttributionSheet()
-            }
-            .alert(
-                language.text("config.import_error.title"),
-                isPresented: .init(
-                    get: { configImportError != nil },
-                    set: { if !$0 { configImportError = nil } }
-                )
-            ) {
-                Button(language.text("common.ok"), role: .cancel) {
-                    configImportError = nil
-                }
-            } message: {
-                Text(configImportError ?? "")
-            }
-            .alert(item: $updateOffer) { offer in
-                Alert(
-                    title: Text(language.text("update.title")),
-                    message: Text(language.text("update.message", offer.version) + "\n" + language.text("update.current", AppInfo.appVersion)),
-                    primaryButton: .default(Text(language.text("update.agree"))) {
-                        // Straight to the IPA when the manifest pins one;
-                        // the release page is the fallback.
-                        UIApplication.shared.open(offer.downloadURL ?? offer.url)
-                    },
-                    secondaryButton: .cancel(Text(language.text("common.cancel"))) {}
-                )
-            }
-            .onAppear {
-                if !showOnboarding {
+                .onAppear {
                     appState.detectSupport()
-                    checkForUpdate()
+                    migrationTaskCenter.refreshPendingResumes()
+                    importSharedConfigPackages()
                 }
-                migrationTaskCenter.refreshPendingResumes()
-                importSharedConfigPackages()
-            }
-            .onChange(of: scenePhase) { phase in
-                guard phase == .active, !showOnboarding else { return }
-                appState.detectSupport()
-                // 3.2.4: also probe for updates on foreground switches —
-                // the cold-start check alone misses releases published
-                // while the app idles in the background. Throttled to one
-                // probe per 30 minutes; failures stay silent here.
-                checkForUpdateThrottled()
-            }
-            .onOpenURL { url in
-                // Config backup packages (.3106cfg) route to the migration
-                // importer; everything else stays on the patch-package path.
-                if url.isFileURL,
-                   url.pathExtension.lowercased() == MigrationConfigBackupService.packageExtension {
-                    importConfigPackage(at: url)
-                    return
+                .onChange(of: scenePhase) { phase in
+                    guard phase == .active else { return }
+                    appState.detectSupport()
                 }
-                patchDraftCoordinator.presentImport(url)
-            }
+                .onOpenURL { url in
+                    if url.isFileURL,
+                       url.pathExtension.lowercased() == MigrationConfigBackupService.packageExtension {
+                        importConfigPackage(at: url)
+                        return
+                    }
+                    patchDraftCoordinator.presentImport(url)
+                }
         }
     }
 }
