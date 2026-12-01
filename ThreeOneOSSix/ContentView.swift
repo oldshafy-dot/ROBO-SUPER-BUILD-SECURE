@@ -1,142 +1,133 @@
 import SwiftUI
 import UIKit
-import AVFoundation
-import CryptoKit
 
-private enum SuperBuildStartupPolicy {
-    // Startup entry is intentionally non-blocking. Exploit compatibility
-    // remains governed by ExploitSupportPolicy/AppState and is not changed here.
-    static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        true
+private enum AIMLanguage: String, CaseIterable, Identifiable {
+    case english = "en"
+    case urdu = "ur"
+    case chinese = "zh-Hans"
+    case korean = "ko"
+    case vietnamese = "vi"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .english: return "English"
+        case .urdu: return "اردو"
+        case .chinese: return "中文"
+        case .korean: return "한국어"
+        case .vietnamese: return "Tiếng Việt"
+        }
+    }
+}
+
+private enum AIMText {
+    static func value(_ key: Key, language: AIMLanguage) -> String {
+        let values: [AIMLanguage: [Key: String]] = [
+            .english: [
+                .activate: "Activate", .licenseKey: "License Key", .noKey: "No key? Contact your seller",
+                .verifying: "Verifying license…", .unsupported: "Unsupported iOS version",
+                .patches: "Patches", .safe: "SAFE", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .remaining: "REMAINING", .expiry: "EXPIRY DATE", .signOut: "SIGN OUT",
+                .loading: "Checking online patches…", .noPatches: "No patches are currently available.",
+                .applySuccess: "Patch applied successfully.", .restoreSuccess: "Patch restored successfully.",
+                .error: "Something went wrong.", .bound: "Key is already bound to another device."
+            ],
+            .urdu: [
+                .activate: "فعال کریں", .licenseKey: "لائسنس کی", .noKey: "کلید نہیں؟ اپنے سیلر سے رابطہ کریں",
+                .verifying: "لائسنس کی تصدیق ہو رہی ہے…", .unsupported: "غیر معاون iOS ورژن",
+                .patches: "پیچز", .safe: "محفوظ", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .remaining: "باقی", .expiry: "میعاد ختم ہونے کی تاریخ", .signOut: "سائن آؤٹ",
+                .loading: "آن لائن پیچز چیک ہو رہے ہیں…", .noPatches: "اس وقت کوئی پیچ دستیاب نہیں۔",
+                .applySuccess: "پیچ کامیابی سے اپلائی ہو گیا۔", .restoreSuccess: "پیچ کامیابی سے بحال ہو گیا۔",
+                .error: "کچھ غلط ہو گیا۔", .bound: "یہ کی پہلے سے کسی دوسرے ڈیوائس سے منسلک ہے۔"
+            ],
+            .chinese: [
+                .activate: "激活", .licenseKey: "许可证密钥", .noKey: "没有密钥？联系您的卖家",
+                .verifying: "正在验证许可证…", .unsupported: "不支持的 iOS 版本",
+                .patches: "补丁", .safe: "安全", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .remaining: "剩余", .expiry: "到期日期", .signOut: "退出登录",
+                .loading: "正在检查在线补丁…", .noPatches: "当前没有可用补丁。",
+                .applySuccess: "补丁应用成功。", .restoreSuccess: "补丁恢复成功。",
+                .error: "发生了一些问题。", .bound: "此密钥已绑定到另一台设备。"
+            ],
+            .korean: [
+                .activate: "활성화", .licenseKey: "라이선스 키", .noKey: "키가 없나요? 판매자에게 문의하세요",
+                .verifying: "라이선스 확인 중…", .unsupported: "지원되지 않는 iOS 버전",
+                .patches: "패치", .safe: "안전", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .remaining: "남음", .expiry: "만료 날짜", .signOut: "로그아웃",
+                .loading: "온라인 패치 확인 중…", .noPatches: "현재 사용할 수 있는 패치가 없습니다.",
+                .applySuccess: "패치가 성공적으로 적용되었습니다.", .restoreSuccess: "패치가 성공적으로 복원되었습니다.",
+                .error: "문제가 발생했습니다.", .bound: "이 키는 이미 다른 기기에 연결되어 있습니다."
+            ],
+            .vietnamese: [
+                .activate: "Kích hoạt", .licenseKey: "Khóa giấy phép", .noKey: "Không có key? Liên hệ người bán",
+                .verifying: "Đang xác minh giấy phép…", .unsupported: "Phiên bản iOS không được hỗ trợ",
+                .patches: "Bản vá", .safe: "AN TOÀN", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .remaining: "CÒN LẠI", .expiry: "NGÀY HẾT HẠN", .signOut: "ĐĂNG XUẤT",
+                .loading: "Đang kiểm tra bản vá trực tuyến…", .noPatches: "Hiện không có bản vá.",
+                .applySuccess: "Đã áp dụng bản vá.", .restoreSuccess: "Đã khôi phục bản vá.",
+                .error: "Đã xảy ra lỗi.", .bound: "Key này đã được liên kết với thiết bị khác."
+            ]
+        ]
+        return values[language]?[key] ?? values[.english]![key]!
+    }
+
+    enum Key: Hashable {
+        case activate, licenseKey, noKey, verifying, unsupported, patches, safe, inject, bypass
+        case remaining, expiry, signOut, loading, noPatches, applySuccess, restoreSuccess, error, bound
     }
 }
 
 struct ContentView: View {
+    @EnvironmentObject private var appState: AppState
     @AppStorage("robo.activated") private var activated = false
     @AppStorage("robo.licenseKey") private var licenseKey = ""
     @AppStorage("robo.maskedKey") private var maskedKey = ""
     @AppStorage("robo.expiresAt") private var expiresAtString = ""
-    @AppStorage("robo.theme") private var themeKey = "red"
-    @State private var selectedTab = 0
-    @StateObject private var bannerPlayer = RoboBannerPlayer()
-    @State private var isVerifyingLicense = true
-    @State private var startupVersionSupported = true
+    @AppStorage("aim.language") private var languageCode = AIMLanguage.english.rawValue
+
+    @State private var isCheckingLicense = true
+    @State private var supported = true
+
+    private var language: AIMLanguage {
+        AIMLanguage(rawValue: languageCode) ?? .english
+    }
 
     var body: some View {
         Group {
-            if !startupVersionSupported {
-                UnsupportedStartupVersionView()
-            } else if isVerifyingLicense {
-                LicenseVerificationGateView()
+            if !supported {
+                AIMUnsupportedView(language: language)
+            } else if isCheckingLicense {
+                AIMVerificationView(language: language)
             } else if !activated {
-                KeyActivationView {
+                AIMLicenseView(language: language) {
                     activated = true
                 }
             } else {
-                mainTabs
-            }
-        }
-        .tint(RoboTheme.red)
-        .preferredColorScheme(.dark)
-        .id(themeKey)
-        .environmentObject(bannerPlayer)
-        .task {
-            startupVersionSupported = SuperBuildStartupPolicy.isSupported(
-                major: AppInfo.versionTuple.major,
-                minor: AppInfo.versionTuple.minor,
-                patch: AppInfo.versionTuple.patch,
-                build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-            )
-            if startupVersionSupported {
-                await verifySavedLicenseOnLaunch()
-            } else {
-                bannerPlayer.stop()
-            }
-        }
-    }
-
-    private var mainTabs: some View {
-        ZStack(alignment: .bottom) {
-            TabView(selection: $selectedTab) {
-                FunctionsView()
-                    .tag(0)
-
-                AccountView(
+                AIMCoreHomeView(
+                    language: language,
                     maskedKey: maskedKey,
                     expiresAtString: expiresAtString,
-                    onThemeChanged: restartAfterThemeChange,
-                    onSignOut: {
-                        activated = false
-                        licenseKey = ""
-                        maskedKey = ""
-                        expiresAtString = ""
-                        UserDefaults.standard.removeObject(forKey: "robo.accessToken")
-                        UserDefaults.standard.removeObject(forKey: "robo.refreshToken")
-                    }
+                    onSignOut: signOut
                 )
-                .tag(1)
-
-                LogsBackgroundView()
-                    .tag(2)
             }
-            .toolbar(.hidden, for: .tabBar)
-            .background(Color.clear)
-            .scrollContentBackground(.hidden)
-
-            HStack(spacing: 20) {
-                RoboBottomBarButton(
-                    title: "Functions",
-                    systemImage: "square.grid.2x2.fill",
-                    isSelected: selectedTab == 0
-                ) {
-                    selectedTab = 0
-                }
-
-                RoboBottomBarButton(
-                    title: "Account",
-                    systemImage: "person.crop.circle",
-                    isSelected: selectedTab == 1
-                ) {
-                    selectedTab = 1
-                }
-
-                RoboBottomBarButton(
-                    title: "Logs",
-                    systemImage: "text.alignleft",
-                    isSelected: selectedTab == 2
-                ) {
-                    selectedTab = 2
-                }
-            }
-            .frame(height: 62)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 12)
-            .background(Color.clear)
         }
-        .background(Color.black.ignoresSafeArea())
-    }
-
-    private func restartAfterThemeChange() {
-        bannerPlayer.stop()
-        selectedTab = 0
-        isVerifyingLicense = true
-        Task { @MainActor in
-            await verifySavedLicenseOnLaunch()
+        .preferredColorScheme(.dark)
+        .task {
+            supported = appState.isSupported
+            guard supported else {
+                isCheckingLicense = false
+                return
+            }
+            await verifySavedLicense()
         }
     }
 
     @MainActor
-    private func verifySavedLicenseOnLaunch() async {
-        guard activated else {
-            isVerifyingLicense = false
-            return
-        }
-
-        guard !licenseKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            activated = false
-            maskedKey = ""
-            expiresAtString = ""
-            isVerifyingLicense = false
+    private func verifySavedLicense() async {
+        guard activated, !licenseKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            isCheckingLicense = false
             return
         }
 
@@ -144,905 +135,552 @@ struct ContentView: View {
             let result = try await RoboAPI.activate(key: licenseKey)
             maskedKey = result.maskedKey
             expiresAtString = result.expiresAt
-            isVerifyingLicense = false
+            isCheckingLicense = false
         } catch {
-            bannerPlayer.stop()
-            activated = false
-            maskedKey = ""
-            expiresAtString = ""
-            isVerifyingLicense = false
+            signOut()
+            isCheckingLicense = false
         }
+    }
+
+    private func signOut() {
+        activated = false
+        licenseKey = ""
+        maskedKey = ""
+        expiresAtString = ""
+        UserDefaults.standard.removeObject(forKey: "robo.accessToken")
+        UserDefaults.standard.removeObject(forKey: "robo.refreshToken")
     }
 }
 
-private struct UnsupportedStartupVersionView: View {
-    var body: some View {
-        ZStack {
-            RoboBackground().ignoresSafeArea()
-            StarField().ignoresSafeArea()
-
-            VStack(spacing: 18) {
-                Image(systemName: "xmark.octagon.fill")
-                    .font(.system(size: 56, weight: .semibold))
-                    .foregroundStyle(RoboTheme.red)
-
-                Text("Unsupported iOS version")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-
-                Text("Entry is not available for this iOS version.")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-
-                Text("Please use another supported iOS version, or use the main iOS build.")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.78))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
-
-                Text("This is the Super Build for supported Super iOS versions.")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(RoboTheme.red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
-
-                Text("Supported: iOS 17.x • 18.0–18.7.1 • 26.6.2–26.7.2 • 27.0–27.2 • 27.3 Beta 1")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.white.opacity(0.62))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-            }
-            .padding(28)
-        }
-        .preferredColorScheme(.dark)
-    }
-}
-
-private struct LicenseVerificationGateView: View {
-    var body: some View {
-        ZStack {
-            RoboBackground().ignoresSafeArea()
-            StarField().ignoresSafeArea()
-
-            VStack(spacing: 18) {
-                ProgressView()
-                    .tint(RoboTheme.red)
-                    .scaleEffect(1.2)
-
-                Text("SIFU iOS")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-
-                Text("Verifying license...")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-
-                Text("Checking your license and device binding before entry.")
-                    .font(.subheadline)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(28)
-        }
-    }
-}
-
-private struct StartupUpdateGateView: View {
-    let update: RoboAPI.StartupUpdate?
-    let isChecking: Bool
-    let onDownload: () -> Void
-    let onRetry: () -> Void
+private struct AIMLanguageButton: View {
+    @Binding var languageCode: String
 
     var body: some View {
-        ZStack {
-            RoboBackground().ignoresSafeArea()
-            StarField().ignoresSafeArea()
-
-            VStack(spacing: 22) {
-                Spacer()
-
-                Image(systemName: isChecking ? "arrow.triangle.2.circlepath" : "arrow.down.circle.fill")
-                    .font(.system(size: 54, weight: .semibold))
-                    .foregroundStyle(RoboTheme.red)
-
-                Text("SIFU iOS")
-                    .font(.largeTitle.weight(.bold))
-
-                if isChecking {
-                    Text("Checking online content...")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-
-                    ProgressView()
-                        .tint(RoboTheme.red)
-                } else {
-                    Text("UPDATE REQUIRED")
-                        .font(.title2.weight(.heavy))
-                        .foregroundStyle(RoboTheme.red)
-
-                    Text(update?.name.isEmpty == false ? update!.name : "A required online update is available.")
-                        .font(.headline)
-                        .multilineTextAlignment(.center)
-
-                    if let version = update?.version, !version.isEmpty {
-                        Text("Version \\(version)")
-                            .font(.subheadline)
-                            .foregroundStyle(.white)
-                    }
-
-                    Text("You must download and install this update before continuing to the app.")
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12)
-
-                    if update?.url != nil {
-                        Button(action: onDownload) {
-                            Text("DOWNLOAD")
-                                .font(.headline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 15)
-                                .background(
-                                    RoboTheme.red,
-                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                )
+        Menu {
+            ForEach(AIMLanguage.allCases) { language in
+                Button {
+                    languageCode = language.rawValue
+                } label: {
+                    HStack {
+                        Text(language.title)
+                        if language.rawValue == languageCode {
+                            Image(systemName: "checkmark")
                         }
-                    } else {
-                        Text("Update download link is not available from the server.")
-                            .font(.footnote)
-                            .foregroundStyle(RoboTheme.red)
-                            .multilineTextAlignment(.center)
                     }
-
-                    Button("Check Again", action: onRetry)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(RoboTheme.red)
                 }
-
-                Spacer()
             }
-            .padding(24)
+        } label: {
+            Image(systemName: "globe")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(AIMTheme.lightPurple)
+                .frame(width: 42, height: 42)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(AIMTheme.lightPurple.opacity(0.35), lineWidth: 0.8))
         }
+        .accessibilityLabel("Language")
     }
 }
 
-// MARK: - Theme
-
-struct RoboBackground: View {
+private struct AIMWallpaperBackground: View {
     var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                Color.black
-            }
+        ZStack {
+            LinearGradient(
+                colors: [Color.black, AIMTheme.deepPurple.opacity(0.55), Color.black],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            Image("aimcore-wallpaper")
+                .resizable()
+                .scaledToFill()
+                .opacity(0.92)
+                .blur(radius: 0.1)
+
+            AIMStarField()
         }
-        .allowsHitTesting(false)
+        .ignoresSafeArea()
     }
 }
 
-enum RoboTheme {
-    enum Theme: String, CaseIterable, Identifiable {
-        case red, blue, gold, orange, green
-
-        var id: String { rawValue }
-
-        var title: String {
-            rawValue.capitalized
-        }
-
-        var bannerResourceName: String {
-            "banner-\(rawValue)"
-        }
-    }
-
-    static var selected: Theme {
-        Theme(rawValue: UserDefaults.standard.string(forKey: "robo.theme") ?? "red") ?? .red
-    }
-
-    static var red: Color {
-        color(for: selected)
-    }
-
-    static let green = Color.green
-
-    static func color(for theme: Theme) -> Color {
-        switch theme {
-        case .red:
-            return Color(red: 0.92, green: 0.03, blue: 0.08)
-        case .blue:
-            return Color(red: 0.08, green: 0.35, blue: 0.95)
-        case .gold:
-            return Color(red: 0.95, green: 0.68, blue: 0.12)
-        case .orange:
-            return Color(red: 0.98, green: 0.34, blue: 0.04)
-        case .green:
-            return Color(red: 0.08, green: 0.70, blue: 0.28)
-        }
-    }
-
-    static let backgroundTop = Color.black
-    static let backgroundBottom = Color.black
-}
-
-@MainActor
-private final class RoboBannerPlayer: ObservableObject {
-    let player = AVPlayer()
-    private var currentTheme: RoboTheme.Theme?
-    private var endObserver: NSObjectProtocol?
-
-    init() {
-        configureAudio()
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self,
-                  notification.object as? AVPlayerItem === self.player.currentItem else { return }
-            self.player.seek(to: .zero)
-            self.player.play()
-        }
-    }
-
-    deinit {
-        if let endObserver {
-            NotificationCenter.default.removeObserver(endObserver)
-        }
-    }
-
-    func syncTheme() {
-        let theme = RoboTheme.selected
-        guard theme != currentTheme else {
-            if player.timeControlStatus != .playing {
-                player.play()
-            }
-            return
-        }
-
-        currentTheme = theme
-        guard let url = Bundle.main.url(
-            forResource: theme.bannerResourceName,
-            withExtension: "mov"
-        ) else {
-            player.replaceCurrentItem(with: nil)
-            return
-        }
-
-        let item = AVPlayerItem(url: url)
-        player.replaceCurrentItem(with: item)
-        player.actionAtItemEnd = .none
-        player.play()
-    }
-
-    func stop() {
-        player.pause()
-        player.replaceCurrentItem(with: nil)
-        currentTheme = nil
-    }
-
-    private func configureAudio() {
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
-            try session.setActive(true)
-        } catch {
-            // Video remains usable even if the audio session cannot be configured.
-        }
-    }
-}
-
-private struct BannerVideoView: View {
-    @EnvironmentObject private var bannerPlayer: RoboBannerPlayer
-
-    var body: some View {
-        PlayerLayerView(player: bannerPlayer.player)
-            .clipped()
-            .onAppear {
-                bannerPlayer.syncTheme()
-                bannerPlayer.player.play()
-            }
-    }
-}
-
-private struct PlayerLayerView: UIViewRepresentable {
-    let player: AVPlayer
-
-    func makeUIView(context: Context) -> PlayerLayerContainer {
-        let view = PlayerLayerContainer()
-        view.player = player
-        return view
-    }
-
-    func updateUIView(_ uiView: PlayerLayerContainer, context: Context) {
-        uiView.player = player
-    }
-}
-
-private final class PlayerLayerContainer: UIView {
-    override static var layerClass: AnyClass { AVPlayerLayer.self }
-
-    private var playerLayer: AVPlayerLayer {
-        layer as! AVPlayerLayer
-    }
-
-    var player: AVPlayer? {
-        get { playerLayer.player }
-        set {
-            playerLayer.player = newValue
-            playerLayer.videoGravity = .resizeAspectFill
-        }
-    }
-}
-
-private struct StarField: View {
-    @Environment(\.colorScheme) private var colorScheme
+private struct AIMStarField: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var phase = false
 
     var body: some View {
-        GeometryReader { proxy in
-            TimelineView(.animation(minimumInterval: reduceMotion ? 1 : 0.05)) { timeline in
-                Canvas { context, size in
-                    let seed = Int(timeline.date.timeIntervalSince1970 * 10) % 240
-                    let count = 52
-                    for index in 0..<count {
-                        let xSeed = CGFloat((index * 47 + seed * 3) % 997) / 997
-                        let baseY = CGFloat((index * 83) % 1200) / 1200
-                        let speed = CGFloat((index % 5) + 1) / 5
-                        let y = ((baseY + (reduceMotion ? 0 : phaseOffset(index: index, speed: speed)))
-                            .truncatingRemainder(dividingBy: 1)) * size.height
-                        let point = CGPoint(x: xSeed * size.width, y: y)
-                        let radius: CGFloat = index % 7 == 0 ? 1.5 : 0.8
-                        let rect = CGRect(x: point.x, y: point.y, width: radius, height: radius)
-                        context.fill(
-                            Path(ellipseIn: rect),
-                            with: .color(Color.white.opacity(0.72))
-                        )
-                    }
+        TimelineView(.animation(minimumInterval: reduceMotion ? 1 : 0.08)) { timeline in
+            Canvas { context, size in
+                let seed = Int(timeline.date.timeIntervalSince1970 * 8) % 400
+                for index in 0..<58 {
+                    let x = CGFloat((index * 67 + seed * 3) % 1000) / 1000 * size.width
+                    let baseY = CGFloat((index * 97) % 1300) / 1300
+                    let drift = reduceMotion ? 0 : CGFloat((index % 11)) * 0.0007
+                    let y = ((baseY + drift).truncatingRemainder(dividingBy: 1)) * size.height
+                    let radius: CGFloat = index % 9 == 0 ? 1.8 : 0.9
+                    let glow = CGRect(x: x - radius * 2, y: y - radius * 2, width: radius * 4, height: radius * 4)
+                    context.fill(Path(ellipseIn: glow), with: .color(AIMTheme.lightPurple.opacity(0.16)))
+                    context.fill(
+                        Path(ellipseIn: CGRect(x: x - radius / 2, y: y - radius / 2, width: radius, height: radius)),
+                        with: .color(AIMTheme.lightPurple.opacity(0.9))
+                    )
                 }
             }
         }
         .allowsHitTesting(false)
-        .onAppear { phase = true }
-        .accessibilityHidden(true)
-    }
-
-    private func phaseOffset(index: Int, speed: CGFloat) -> CGFloat {
-        phase ? CGFloat(index % 13) * 0.003 * speed : 0
     }
 }
 
-private struct TransparentBanner<Content: View>: View {
+private enum AIMTheme {
+    static let purple = Color(red: 0.55, green: 0.20, blue: 0.95)
+    static let lightPurple = Color(red: 0.78, green: 0.55, blue: 1.0)
+    static let deepPurple = Color(red: 0.20, green: 0.06, blue: 0.38)
+    static let glass = Color.white.opacity(0.065)
+    static let border = Color.white.opacity(0.18)
+    static let green = Color(red: 0.20, green: 0.95, blue: 0.48)
+}
+
+private struct AIMGlass<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
+        content()
+            .padding(18)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(AIMTheme.border, lineWidth: 0.8)
+            )
+    }
+}
+
+private struct AIMHeader: View {
+    let language: AIMLanguage
+    @AppStorage("aim.language") private var languageCode = AIMLanguage.english.rawValue
+
+    var body: some View {
+        HStack {
+            Spacer()
+            Text("AIM CORE")
+                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .shadow(color: AIMTheme.purple.opacity(0.8), radius: 14)
+            Spacer()
+            AIMLanguageButton(languageCode: $languageCode)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 10)
+    }
+}
+
+private struct AIMUnsupportedView: View {
+    let language: AIMLanguage
+
+    var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.clear)
-            content()
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-        )
-    }
-}
-
-// MARK: - Functions
-
-private struct FunctionsView: View {
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                RoboBackground().ignoresSafeArea()
-                StarField().ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 18) {
-                        TransparentBanner {
-                            BannerVideoView()
-                                .frame(height: 190)
-                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        }
-                        .frame(height: 190)
-                        .accessibilityLabel("Theme banner video")
-
-                        Text("SELECT APP")
-                            .font(.caption.weight(.bold))
-                            .tracking(1.4)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        OnlineAppSelectionCard(
-                            title: "Free Fire",
-                            subtitle: "Online injectors",
-                            category: "free_fire_india",
-                            iconName: "freefire.jpeg"
-                        )
-
-                        OnlineAppSelectionCard(
-                            title: "Free Fire Max",
-                            subtitle: "Online injectors",
-                            category: "pubg_mobile",
-                            iconName: "freefiremax.jpeg"
-                        )
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 14)
-                    .padding(.bottom, 92)
-                }
+            AIMWallpaperBackground()
+            VStack(spacing: 18) {
+                Image(systemName: "xmark.octagon.fill")
+                    .font(.system(size: 64, weight: .bold))
+                    .foregroundStyle(AIMTheme.purple)
+                Text(AIMText.value(.unsupported, language: language))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                Text("iOS \(AppInfo.osVersion)")
+                    .font(.subheadline.monospaced())
+                    .foregroundStyle(.white.opacity(0.7))
             }
-            .navigationTitle("Functions")
-            .navigationBarTitleDisplayMode(.inline)
+            .padding(28)
         }
     }
 }
 
-private struct OnlineAppSelectionCard: View {
-    let title: String
-    let subtitle: String
-    let category: String
-    let iconName: String
+private struct AIMVerificationView: View {
+    let language: AIMLanguage
 
     var body: some View {
-        NavigationLink {
-            OnlineAppDetailView(appName: title, category: category)
-        } label: {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(.clear)
-                    RoboAppIconResourceView(resourceName: iconName)
-                        .frame(width: 44, height: 44)
-                }
-                .frame(width: 58, height: 58)
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(title)
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(.white)
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-                }
-
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.bold))
+        ZStack {
+            AIMWallpaperBackground()
+            VStack(spacing: 16) {
+                Text("AIM CORE")
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .shadow(color: AIMTheme.purple.opacity(0.8), radius: 14)
+                ProgressView()
+                    .tint(AIMTheme.lightPurple)
+                Text(AIMText.value(.verifying, language: language))
+                    .font(.headline)
                     .foregroundStyle(.white)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-            )
         }
-        .buttonStyle(.plain)
     }
 }
 
-private struct OnlineAppDetailView: View {
-    let appName: String
-    let category: String
+private struct AIMLicenseView: View {
+    let language: AIMLanguage
+    let onActivated: () -> Void
 
-    @State private var packages: [RoboOnlinePackage] = []
-    @State private var isLoading = true
-    @State private var errorMessage: String?
+    @AppStorage("aim.language") private var languageCode = AIMLanguage.english.rawValue
+    @AppStorage("robo.licenseKey") private var storedLicenseKey = ""
+    @AppStorage("robo.maskedKey") private var storedMaskedKey = ""
+    @AppStorage("robo.expiresAt") private var storedExpiresAt = ""
 
-    var body: some View {
-        ZStack {
-            RoboBackground().ignoresSafeArea()
-            StarField().ignoresSafeArea()
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
-                    TransparentBanner {
-                        BannerVideoView()
-                             .frame(height: 190)
-                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    }
-                    .frame(height: 190)
-
-                    Text(appName)
-                        .font(.title2.weight(.bold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Text("ONLINE INJECTORS")
-                        .font(.caption.weight(.bold))
-                        .tracking(1.2)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                    if isLoading {
-                        ProgressView()
-                            .tint(RoboTheme.red)
-                            .padding(.vertical, 30)
-                    } else if packages.isEmpty {
-                        TransparentBanner {
-                            VStack(spacing: 7) {
-                                Text("No injectors available")
-                                    .font(.headline)
-                                Text(errorMessage ?? "No available injectors were returned by the server.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(18)
-                        }
-                    } else {
-                        ForEach(packages) { package in
-                            NavigationLink {
-                                OnlinePatchDetailView(package: package)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(package.name)
-                                            .font(.headline.weight(.semibold))
-                                            .foregroundStyle(.white)
-                                        if !package.description.isEmpty {
-                                            Text(package.description)
-                                                .font(.subheadline)
-                                                .foregroundStyle(.white)
-                                                .lineLimit(2)
-                                        }
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(.white)
-                                }
-                                .padding(16)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-                .padding(16)
-            }
-        }
-        .navigationTitle(appName)
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await loadPatches() }
-    }
-
-    private func loadPatches() async {
-        isLoading = true
-        errorMessage = nil
-        do {
-            packages = try await RoboAPI.fetchPatchPackages(category: category, appName: appName)
-        } catch {
-            packages = []
-            errorMessage = error.localizedDescription
-        }
-        isLoading = false
-    }
-}
-
-private struct OnlinePatchDetailView: View {
-    let package: RoboOnlinePackage
-
-    @EnvironmentObject private var patchStore: PatchProjectStore
-    @State private var project: PatchProject?
-    @State private var isDownloading = false
-    @State private var isOn = false
-    @State private var isBusy = false
-    @State private var errorMessage: String?
-    @State private var statusMessage: String?
-    @State private var operationStartedAt: Date?
-    @State private var operationKind: OperationKind?
-    @State private var showRestoreAnyway = false
-    @State private var changedPaths: [String] = []
-    @State private var anotherAppliedProjectName: String?
-
-    private enum OperationKind {
-        case inject
-        case restore
-    }
+    @State private var key = ""
+    @State private var loading = false
+    @State private var error: String?
 
     var body: some View {
         ZStack {
-            RoboBackground().ignoresSafeArea()
-            StarField().ignoresSafeArea()
-
+            AIMWallpaperBackground()
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    TransparentBanner {
-                        BannerVideoView()
-                             .frame(height: 190)
-                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    }
-                    .frame(height: 190)
+                VStack(spacing: 22) {
+                    AIMHeader(language: language)
 
-                    VStack(spacing: 10) {
-                        Text(package.name)
-                            .font(.title2.weight(.bold))
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    }
-                    .frame(maxWidth: .infinity)
+                    Spacer(minLength: 28)
 
-                    if let project {
-                        Button {
-                            if isOn {
-                                restore()
-                            } else {
-                                apply()
-                            }
-                        } label: {
-                            Text(isOn ? "RESTORE" : "INJECT")
-                                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                    AIMGlass {
+                        VStack(spacing: 16) {
+                            Text(AIMText.value(.licenseKey, language: language))
+                                .font(.title2.weight(.bold))
                                 .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 17)
+
+                            TextField("AIMCORE-XXXXXXXXXXXX", text: $key)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 15)
                                 .background(
-                                    isOn ? Color.red : Color.green,
+                                    Color.white.opacity(0.06),
                                     in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 )
-                        }
-                        .disabled(isBusy)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .stroke(AIMTheme.border, lineWidth: 0.8)
+                                )
 
-                        if project.rules.isEmpty {
-                            Text("Injector is ready.")
-                                .font(.footnote)
-                                .foregroundStyle(.white)
-                        }
-                    } else {
-                        TransparentBanner {
-                            VStack(spacing: 12) {
-                                Image(systemName: anotherAppliedProjectName == nil ? "arrow.down.circle" : "arrow.uturn.left.circle")
-                                    .font(.system(size: 30, weight: .semibold))
-                                    .foregroundStyle(RoboTheme.red)
-
-                                if let anotherAppliedProjectName {
-                                    Text("Restore current patch first")
-                                        .font(.headline)
-
-                                    Text("\(anotherAppliedProjectName) is currently marked as applied. Restore it before injecting a different patch.")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.white)
-                                        .multilineTextAlignment(.center)
-
-                                    Text("The existing applied state is not removed automatically.")
-                                        .font(.caption)
-                                        .foregroundStyle(.white.opacity(0.7))
-                                        .multilineTextAlignment(.center)
-                                } else {
-                                    Text("Ready to inject")
-                                        .font(.headline)
-
-                                    Text("Fetch the latest online package and import it for this patch.")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.white)
-                                        .multilineTextAlignment(.center)
-
-                                    Button {
-                                        downloadAndInstall()
-                                    } label: {
-                                        Group {
-                                            if isDownloading {
-                                                ProgressView().tint(.white)
-                                            } else {
-                                                Text("INJECT")
-                                            }
-                                        }
-                                        .font(.headline.weight(.semibold))
-                                        .foregroundStyle(.white)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 14)
-                                        .background(
-                                            RoboTheme.red,
-                                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        )
+                            Button {
+                                activate()
+                            } label: {
+                                Group {
+                                    if loading {
+                                        ProgressView().tint(.white)
+                                    } else {
+                                        Text(AIMText.value(.activate, language: language))
                                     }
-                                    .disabled(isDownloading)
                                 }
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 16)
+                                .background(
+                                    LinearGradient(
+                                        colors: [AIMTheme.lightPurple, AIMTheme.purple],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                )
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(18)
+                            .disabled(loading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                     }
 
-                    if isBusy {
-                        TransparentBanner {
-                            VStack(spacing: 10) {
-                                Text(operationKind == .restore ? "RESTORING" : "INJECTING")
-                                    .font(.caption.weight(.bold))
-                                    .tracking(1.1)
+                    Text(AIMText.value(.noKey, language: language))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.82))
 
-                                ProgressView()
-                                    .tint(RoboTheme.red)
-                                    .frame(maxWidth: .infinity)
-
-                                TimelineView(.periodic(from: .now, by: 0.1)) { context in
-                                    let elapsed = max(0, context.date.timeIntervalSince(operationStartedAt ?? context.date))
-                                    Text(String(format: "%.1f seconds", elapsed))
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(.white)
-                                }
-                            }
-                            .padding(14)
-                        }
-                    }
-
-                    if let statusMessage {
-                        Text(statusMessage)
+                    if let error {
+                        Text(error)
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.green)
+                            .foregroundStyle(AIMTheme.lightPurple)
                             .multilineTextAlignment(.center)
                     }
 
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(RoboTheme.red)
-                            .multilineTextAlignment(.center)
-                    }
+                    Spacer(minLength: 36)
                 }
-                .padding(16)
-            }
-        }
-        .navigationTitle(package.appName)
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            reloadInstalledProject()
-        }
-        .onAppear {
-            isOn = project.map {
-                DevicePatchService.latestReceipt(projectID: $0.id) != nil
-            } ?? false
-        }
-        .alert("Restore Anyway", isPresented: $showRestoreAnyway) {
-            Button("Restore Anyway", role: .destructive) {
-                restore(allowChangedTargets: true)
-            }
-            Button("Cancel", role: .cancel) {
-                isOn = true
+                .padding(.horizontal, 16)
             }
         }
     }
 
-    private func reloadInstalledProject() {
-        patchStore.reload()
-
-        project = patchStore.items.first(where: {
-            $0.origin?.packageIdentifier == package.id
-        })?.project
-
-        if let project {
-            isOn = DevicePatchService.latestReceipt(projectID: project.id) != nil
-        } else {
-            isOn = false
-        }
-
-        anotherAppliedProjectName = patchStore.items
-            .filter { $0.origin?.packageIdentifier != package.id }
-            .compactMap { item -> String? in
-                guard let itemProject = item.project,
-                      DevicePatchService.latestReceipt(projectID: itemProject.id) != nil else {
-                    return nil
-                }
-                return itemProject.name
-            }
-            .first
-    }
-
-    private func downloadAndInstall() {
-        guard !isDownloading else { return }
-
-        reloadInstalledProject()
-        guard anotherAppliedProjectName == nil else {
-            errorMessage = "Restore the currently applied patch before injecting another patch."
-            return
-        }
-
-        isDownloading = true
-        errorMessage = nil
+    private func activate() {
+        loading = true
+        error = nil
         Task {
             do {
-                let downloadedPatch = try await RoboAPI.downloadPackage(id: package.id, category: package.category)
-                let data = downloadedPatch.data
-
-                // A new online import replaces the stored library after all active patches
-                // have already been restored by the guard above.
-                guard patchStore.deleteAllStoredPackages() else {
-                    throw RoboAPIError.server("Restore the currently applied patch before importing a new patch.")
-                }
-
-                let origin = PatchPackageOrigin(
-                    repositoryName: "ROBO Online",
-                    repositoryURL: RoboAPI.baseURL.appendingPathComponent("v1/content/latest"),
-                    packageIdentifier: package.id
-                )
-
-                guard patchStore.importPackage(
-                    data: data,
-                    password: nil,
-                    origin: origin
-                ) else {
-                    throw RoboAPIError.server("Patch import is currently busy.")
-                }
-
-                for _ in 0..<80 {
-                    try? await Task.sleep(nanoseconds: 100_000_000)
-                    if !patchStore.isBusy { break }
-                }
-
+                let result = try await RoboAPI.activate(key: key)
                 await MainActor.run {
-                    patchStore.reload()
-                    project = patchStore.items.first(where: {
-                        $0.origin?.packageIdentifier == package.id
-                    })?.project
-                    isDownloading = false
-                    if project == nil {
-                        errorMessage = "The package was downloaded, but it could not be installed."
-                    }
+                    storedLicenseKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+                    storedMaskedKey = result.maskedKey
+                    storedExpiresAt = result.expiresAt
+                    loading = false
+                    onActivated()
                 }
             } catch {
                 await MainActor.run {
-                    isDownloading = false
-                    errorMessage = error.localizedDescription
+                    loading = false
+                    self.error = error.localizedDescription
                 }
             }
         }
     }
+}
 
-    private func apply() {
-        guard !isBusy, let project else {
-            isOn = false
-            return
+private struct AIMCoreHomeView: View {
+    let language: AIMLanguage
+    let maskedKey: String
+    let expiresAtString: String
+    let onSignOut: () -> Void
+
+    @EnvironmentObject private var patchStore: PatchProjectStore
+    @AppStorage("aim.language") private var languageCode = AIMLanguage.english.rawValue
+
+    @State private var patches: [RoboOnlinePackage] = []
+    @State private var loading = true
+    @State private var error: String?
+
+    var body: some View {
+        ZStack {
+            AIMWallpaperBackground()
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 18) {
+                    AIMHeader(language: language)
+
+                    VStack(spacing: 6) {
+                        Text(AIMText.value(.patches, language: language))
+                            .font(.caption.weight(.bold))
+                            .tracking(2.0)
+                            .foregroundStyle(AIMTheme.lightPurple)
+
+                        if patches.isEmpty == false {
+                            Text(patches.first?.name ?? "")
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                    .padding(.top, 12)
+
+                    if loading {
+                        ProgressView()
+                            .tint(AIMTheme.lightPurple)
+                            .padding(.vertical, 32)
+                    } else if patches.isEmpty {
+                        AIMGlass {
+                            VStack(spacing: 10) {
+                                Image(systemName: "icloud.slash")
+                                    .font(.system(size: 30, weight: .semibold))
+                                    .foregroundStyle(AIMTheme.lightPurple)
+                                Text(error ?? AIMText.value(.noPatches, language: language))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.white.opacity(0.82))
+                                    .multilineTextAlignment(.center)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        ForEach(patches) { patch in
+                            AIMPatchCard(
+                                package: patch,
+                                language: language,
+                                expiresAtString: expiresAtString,
+                                patchStore: patchStore
+                            )
+                        }
+                    }
+
+                    AIMLicenseTimer(language: language, expiresAtString: expiresAtString)
+
+                    Button(action: onSignOut) {
+                        Text(AIMText.value(.signOut, language: language))
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(
+                                Color.white.opacity(0.05),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .stroke(AIMTheme.border, lineWidth: 0.8)
+                            )
+                    }
+                    .padding(.top, 4)
+                    .padding(.bottom, 28)
+                }
+                .padding(.horizontal, 16)
+            }
         }
+        .task { await refreshPatches() }
+        .refreshable { await refreshPatches() }
+    }
 
-        isBusy = true
-        errorMessage = nil
-        statusMessage = nil
-        operationStartedAt = Date()
-        operationKind = .inject
+    private func refreshPatches() async {
+        loading = true
+        error = nil
+        do {
+            patches = try await RoboAPI.fetchAIMCorePatches()
+            patchStore.reload()
+        } catch {
+            patches = []
+            self.error = error.localizedDescription
+        }
+        loading = false
+    }
+}
+
+private struct AIMPatchCard: View {
+    let package: RoboOnlinePackage
+    let language: AIMLanguage
+    let expiresAtString: String
+    let patchStore: PatchProjectStore
+
+    @State private var project: PatchProject?
+    @State private var isApplied = false
+    @State private var busy = false
+    @State private var message: String?
+    @State private var error: String?
+
+    var body: some View {
+        AIMGlass {
+            VStack(spacing: 14) {
+                Text(package.name)
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(AIMTheme.green)
+                        .frame(width: 8, height: 8)
+                        .shadow(color: AIMTheme.green.opacity(0.8), radius: 7)
+                    Text(AIMText.value(.safe, language: language))
+                        .font(.caption.weight(.bold))
+                        .tracking(1.4)
+                        .foregroundStyle(AIMTheme.green)
+                }
+
+                Button {
+                    isApplied ? restore() : inject()
+                } label: {
+                    Text(AIMText.value(isApplied ? .bypass : .inject, language: language))
+                        .font(.system(size: 20, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 17)
+                        .background(
+                            isApplied
+                                ? AIMTheme.green
+                                : LinearGradient(
+                                    colors: [AIMTheme.lightPurple, AIMTheme.purple],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                            in: RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        )
+                }
+                .disabled(busy)
+
+                if busy {
+                    ProgressView()
+                        .tint(AIMTheme.lightPurple)
+                }
+
+                if let message {
+                    Text(message)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AIMTheme.green)
+                        .multilineTextAlignment(.center)
+                }
+
+                if let error {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(AIMTheme.lightPurple)
+                        .multilineTextAlignment(.center)
+                }
+            }
+        }
+        .task { reload() }
+        .onAppear { reload() }
+    }
+
+    private func reload() {
+        patchStore.reload()
+        project = patchStore.items.first(where: {
+            $0.origin?.packageIdentifier == package.id
+        })?.project
+        isApplied = project.map { DevicePatchService.latestReceipt(projectID: $0.id) != nil } ?? false
+    }
+
+    private func inject() {
+        guard !busy else { return }
+        busy = true
+        message = nil
+        error = nil
 
         Task {
             do {
-                _ = try await Task.detached(priority: .userInitiated) {
+                if project == nil {
+                    let downloaded = try await RoboAPI.downloadPackage(id: package.id, category: "aimcore")
+                    guard patchStore.deleteAllStoredPackages() else {
+                        throw RoboAPIError.server("Restore the current patch before importing another patch.")
+                    }
+
+                    let origin = PatchPackageOrigin(
+                        repositoryName: "AIM CORE Online",
+                        repositoryURL: RoboAPI.baseURL.appendingPathComponent("api/public/v1/patch/options"),
+                        packageIdentifier: package.id
+                    )
+
+                    guard patchStore.importPackage(data: downloaded.data, password: nil, origin: origin) else {
+                        throw RoboAPIError.server("Patch import is currently busy.")
+                    }
+
+                    for _ in 0..<80 {
+                        try? await Task.sleep(nanoseconds: 100_000_000)
+                        if !patchStore.isBusy { break }
+                    }
+
+                    await MainActor.run {
+                        patchStore.reload()
+                        project = patchStore.items.first(where: {
+                            $0.origin?.packageIdentifier == package.id
+                        })?.project
+                    }
+                }
+
+                guard let project else {
+                    throw RoboAPIError.server("The online patch could not be installed.")
+                }
+
+                try await Task.detached(priority: .userInitiated) {
                     try DevicePatchService.apply(project: project)
                 }.value
 
                 await MainActor.run {
-                    isBusy = false
-                    operationStartedAt = nil
-                    operationKind = nil
-                    isOn = true
-                    statusMessage = "Patch applied successfully."
+                    isApplied = true
+                    busy = false
+                    message = AIMText.value(.applySuccess, language: language)
+                    openFreeFire()
                 }
-                log("patch: applied \(project.name)")
             } catch {
                 await MainActor.run {
-                    isBusy = false
-                    operationStartedAt = nil
-                    operationKind = nil
-                    isOn = false
-                    errorMessage = error.localizedDescription
+                    busy = false
+                    self.error = error.localizedDescription
                 }
-                log("patch: apply failed \(project.name): \(error)")
             }
         }
     }
 
-    private func restore(allowChangedTargets: Bool = false) {
-        guard !isBusy, let project,
-              let receipt = DevicePatchService.latestReceipt(projectID: project.id) else {
-            return
-        }
+    private func restore() {
+        guard !busy, let project,
+              let receipt = DevicePatchService.latestReceipt(projectID: project.id) else { return }
 
-        isBusy = true
-        errorMessage = nil
-        statusMessage = nil
-        operationStartedAt = Date()
-        operationKind = .restore
+        busy = true
+        message = nil
+        error = nil
 
         Task {
             do {
@@ -1050,268 +688,93 @@ private struct OnlinePatchDetailView: View {
                     try DevicePatchService.inspectRestore(receipt: receipt)
                 }.value
 
-                if !allowChangedTargets && !inspection.changedTargets.isEmpty {
+                if !inspection.changedTargets.isEmpty {
                     await MainActor.run {
-                        changedPaths = inspection.changedTargets.map(\.displayPath)
-                        isBusy = false
-                        operationStartedAt = nil
-                        operationKind = nil
-                        showRestoreAnyway = true
+                        busy = false
+                        self.error = "Restore blocked because protected targets changed."
                     }
                     return
                 }
 
                 try await Task.detached(priority: .userInitiated) {
-                    try DevicePatchService.restore(
-                        receipt: receipt,
-                        allowChangedTargets: allowChangedTargets
-                    )
+                    try DevicePatchService.restore(receipt: receipt, allowChangedTargets: false)
                 }.value
 
                 await MainActor.run {
-                    isBusy = false
-                    operationStartedAt = nil
-                    operationKind = nil
-                    isOn = false
-                    statusMessage = "Patch restored successfully."
+                    isApplied = false
+                    busy = false
+                    message = AIMText.value(.restoreSuccess, language: language)
                 }
-                log("patch: restored \(project.name)")
             } catch {
                 await MainActor.run {
-                    isBusy = false
-                    operationStartedAt = nil
-                    operationKind = nil
-                    isOn = true
-                    errorMessage = error.localizedDescription
+                    busy = false
+                    self.error = error.localizedDescription
                 }
-                log("patch: restore failed \(project.name): \(error)")
             }
         }
     }
-}
 
-private struct AppIconView: View {
-    let bundleID: String
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.primary.opacity(0.07))
-            Image(systemName: "app.fill")
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(RoboTheme.red)
-        }
-        .frame(width: 58, height: 58)
+    private func openFreeFire() {
+        guard let url = URL(string: "freefireth://") else { return }
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
     }
 }
 
-// MARK: - Account
-
-private struct AccountView: View {
-    let maskedKey: String
+private struct AIMLicenseTimer: View {
+    let language: AIMLanguage
     let expiresAtString: String
-    let onThemeChanged: () -> Void
-    let onSignOut: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                RoboBackground().ignoresSafeArea()
-                StarField().ignoresSafeArea()
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 18) {
-                        statusBanner
-                        aboutAppBanner
-                        brandBanner
-                        licenseBanner
-                        themeBanner
-                        Button(action: onSignOut) {
-                            Text("Sign Out")
-                                .font(.headline.weight(.semibold))
-                                .foregroundStyle(RoboTheme.red)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 15)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
-                    .padding(.bottom, 92)
-                }
-            }
-            .navigationTitle("Account")
-            .navigationBarTitleDisplayMode(.inline)
-        }
-    }
-
-    private var statusBanner: some View {
-        TransparentBanner {
-            VStack(alignment: .leading, spacing: 13) {
-                statusRow(title: "iOS Protected", value: "Verified", good: true)
-                statusRow(title: "Key", value: maskedKey.isEmpty ? "—" : maskedKey, good: true)
-                statusRow(title: "Supported", value: "Yes", good: true)
-                statusRow(title: "Latest iOS", value: AppInfo.osVersion, good: true)
-            }
-            .padding(18)
-        }
-    }
-
-    private func statusRow(title: String, value: String, good: Bool) -> some View {
-        HStack {
-            Text(title)
-                .foregroundStyle(.white)
-            Spacer()
-            Text(value)
-                .fontWeight(.semibold)
-                .foregroundStyle(title == "Supported" && value == "Yes" ? RoboTheme.green : (good ? .primary : RoboTheme.red))
-        }
-    }
-
-    private var aboutAppBanner: some View {
-        TransparentBanner {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("ABOUT APP")
-                    .font(.caption.weight(.bold))
-                    .tracking(1.2)
-                    .foregroundStyle(.white)
-
-                HStack {
-                    Text("App Name")
-                        .foregroundStyle(.white)
-                    Spacer()
-                    Text("SIFU iOS")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.white)
-                }
-
-                HStack {
-                    Text("Version")
-                        .foregroundStyle(.white)
-                    Spacer()
-                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.white)
-                }
-            }
-            .padding(18)
-        }
-    }
-
-    private var brandBanner: some View {
-        TransparentBanner {
-            HStack(spacing: 10) {
-                Text("SIFU iOS")
-                    .font(.title3.weight(.bold))
-                Text("SUPER BUILD")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(RoboTheme.green)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(RoboTheme.green.opacity(0.10), in: Capsule())
-                    .overlay(Capsule().stroke(RoboTheme.green.opacity(0.65), lineWidth: 0.8))
-                Spacer()
-            }
-            .padding(18)
-        }
-    }
-
-    private var licenseBanner: some View {
-        TransparentBanner {
+        AIMGlass {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let remaining = max(0, Int((expiryDate ?? context.date).timeIntervalSince(context.date)))
                 VStack(spacing: 9) {
-                    Text("LICENSE")
-                        .font(.caption.weight(.bold))
-                        .tracking(1.2)
-                        .foregroundStyle(.white)
-
                     Text(formattedRemaining(remaining))
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
                         .monospacedDigit()
-
-                    Text(remaining > 0 ? "ACTIVE" : "EXPIRED")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(remaining > 0 ? .green : RoboTheme.red)
-
-                    Text("Expires \(formattedExpiry)")
-                        .font(.subheadline.weight(.semibold))
-
-                    Text("SIFU iOS")
-                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.white)
+
+                    Text(AIMText.value(.remaining, language: language))
+                        .font(.caption.weight(.bold))
+                        .tracking(1.4)
+                        .foregroundStyle(AIMTheme.lightPurple)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(20)
             }
         }
-    }
 
-    private var themeBanner: some View {
-        TransparentBanner {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("THEME COLOR")
-                        .font(.caption.weight(.bold))
-                        .tracking(1.2)
-                        .foregroundStyle(.white)
-                    Spacer()
-                    Text(RoboTheme.selected.title)
-                        .font(.subheadline.weight(.semibold))
-                }
+        AIMGlass {
+            VStack(spacing: 7) {
+                Text(AIMText.value(.expiry, language: language))
+                    .font(.caption.weight(.bold))
+                    .tracking(1.4)
+                    .foregroundStyle(AIMTheme.lightPurple)
 
-                HStack(spacing: 12) {
-                    ForEach(RoboTheme.Theme.allCases) { theme in
-                        Button {
-                            UserDefaults.standard.set(theme.rawValue, forKey: "robo.theme")
-                            onThemeChanged()
-                        } label: {
-                            VStack(spacing: 6) {
-                                Circle()
-                                    .fill(RoboTheme.color(for: theme))
-                                    .frame(width: 38, height: 38)
-                                    .overlay(
-                                        Circle()
-                                            .stroke(
-                                                Color.black,
-                                                lineWidth: RoboTheme.selected == theme ? 2.2 : 0.8
-                                            )
-                                    )
-                                Text(theme.title)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.white)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                Text(formattedExpiry)
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(.white)
             }
-            .padding(18)
+            .frame(maxWidth: .infinity)
         }
     }
 
     private var expiryDate: Date? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: expiresAtString) {
-            return date
-        }
+        if let date = formatter.date(from: expiresAtString) { return date }
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.date(from: expiresAtString)
     }
 
     private var formattedExpiry: String {
-        guard let date = expiryDate else {
-            return "Unavailable"
-        }
+        guard let date = expiryDate else { return "—" }
         let formatter = DateFormatter()
         formatter.dateFormat = "dd MMM yyyy, hh:mm a"
         return formatter.string(from: date)
     }
 
     private func formattedRemaining(_ remaining: Int) -> String {
-        guard remaining > 0 else { return "EXPIRED" }
+        guard remaining > 0 else { return "0d 00h 00m 00s" }
         let days = remaining / 86400
         let hours = (remaining % 86400) / 3600
         let minutes = (remaining % 3600) / 60
@@ -1320,819 +783,9 @@ private struct AccountView: View {
     }
 }
 
-// MARK: - Logs
-
-private struct LogsBackgroundView: View {
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            StarField().ignoresSafeArea()
-
-            LogView()
-                .background(Color.clear)
-                .scrollContentBackground(.hidden)
-                .foregroundStyle(.white)
-        }
-        .background(Color.black)
-        .toolbarBackground(.hidden, for: .navigationBar)
-    }
-}
-
-// MARK: - Startup Update
-
-private struct StartupUpdateView: View {
-    @Binding var isChecking: Bool
-    let update: RoboAPI.StartupUpdate?
-    let onContinue: () -> Void
-    @State private var didOpenUpdate = false
-
-    var body: some View {
-        ZStack {
-            RoboBackground().ignoresSafeArea()
-            StarField().ignoresSafeArea()
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 20) {
-                    Spacer(minLength: 70)
-
-                    Text("SIFU iOS")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-
-                    Text("UPDATE")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(RoboTheme.green)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(RoboTheme.green.opacity(0.10), in: Capsule())
-                        .overlay(Capsule().stroke(RoboTheme.green.opacity(0.65), lineWidth: 0.8))
-
-                    TransparentBanner {
-                        VStack(spacing: 14) {
-                            if isChecking {
-                                ProgressView()
-                                    .tint(RoboTheme.red)
-                                Text("Checking for the latest update...")
-                                    .font(.headline)
-                                Text("Please wait.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white)
-                            } else if let update {
-                                Text("UPDATE REQUIRED")
-                                    .font(.caption.weight(.bold))
-                                    .tracking(1.3)
-                                    .foregroundStyle(RoboTheme.red)
-
-                                Text(update.name.isEmpty ? "iOS Update" : update.name)
-                                    .font(.title2.weight(.bold))
-                                    .multilineTextAlignment(.center)
-
-                                if !update.version.isEmpty {
-                                    Text("Version \(update.version)")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.white)
-                                }
-
-                                Text("Download and install the latest update before entering your license key.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white)
-                                    .multilineTextAlignment(.center)
-
-                                if let url = update.url {
-                                    Button {
-                                        didOpenUpdate = true
-                                        UIApplication.shared.open(url)
-                                    } label: {
-                                        Text(didOpenUpdate ? "Update Opened" : "Download & Install")
-                                            .font(.headline.weight(.semibold))
-                                            .foregroundStyle(.white)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 14)
-                                            .background(
-                                                RoboTheme.red,
-                                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            )
-                                    }
-                                } else {
-                                    Text("The server did not provide an update download link.")
-                                        .font(.footnote)
-                                        .foregroundStyle(RoboTheme.red)
-                                        .multilineTextAlignment(.center)
-                                }
-
-                                if didOpenUpdate || update.url == nil {
-                                    Button("Continue to License") {
-                                        onContinue()
-                                    }
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                }
-                            } else {
-                                Text("No Update Required")
-                                    .font(.title2.weight(.bold))
-                                Button("Continue to License") {
-                                    onContinue()
-                                }
-                                .font(.headline.weight(.semibold))
-                            }
-                        }
-                        .padding(20)
-                    }
-
-                    Spacer(minLength: 40)
-                }
-                .padding(.horizontal, 16)
-            }
-        }
-    }
-}
-
-// MARK: - Activation
-
-private struct KeyActivationView: View {
-    let onActivated: () -> Void
-    @State private var key = ""
-    @State private var isLoading = false
-    @State private var errorMessage: String?
-    @State private var pendingUpdateURL: URL?
-    @State private var isOpeningUpdate = false
-    @AppStorage("robo.licenseKey") private var licenseKey = ""
-    @AppStorage("robo.maskedKey") private var maskedKey = ""
-    @AppStorage("robo.expiresAt") private var expiresAtString = ""
-    @AppStorage("robo.accessToken") private var accessToken = ""
-    @AppStorage("robo.refreshToken") private var refreshToken = ""
-
-    var body: some View {
-        ZStack {
-            RoboBackground().ignoresSafeArea()
-            StarField().ignoresSafeArea()
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 20) {
-                    Spacer(minLength: 48)
-                    Text("SIFU iOS")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                    Text("SUPER BUILD")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(RoboTheme.green)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(RoboTheme.green.opacity(0.10), in: Capsule())
-                        .overlay(Capsule().stroke(RoboTheme.green.opacity(0.65), lineWidth: 0.8))
-
-                    TransparentBanner {
-                        VStack(spacing: 14) {
-                            Text("Activate")
-                                .font(.title2.weight(.bold))
-                            TextField("License Key", text: $key)
-                                .textInputAutocapitalization(.characters)
-                                .autocorrectionDisabled()
-                                .padding(14)
-                                .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
-
-                            Button {
-                                activate()
-                            } label: {
-                                Group {
-                                    if isLoading {
-                                        ProgressView().tint(.white)
-                                    } else {
-                                        Text("Activate")
-                                    }
-                                }
-                                .font(.headline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(RoboTheme.red, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            }
-                            .disabled(isLoading || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                        .padding(18)
-                    }
-
-                    Text("No key, contact your seller.")
-                        .multilineTextAlignment(.center)
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-
-                    Text("This project of Robo Mods.")
-                        .multilineTextAlignment(.center)
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(RoboTheme.red)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-
-                        if errorMessage == "UPDATE REQUIRED" {
-                            if let updateURL = pendingUpdateURL {
-                                Button {
-                                    openUpdate(url: updateURL)
-                                } label: {
-                                    Text(isOpeningUpdate ? "Opening Update..." : "Download & Install Update")
-                                        .font(.headline.weight(.semibold))
-                                        .foregroundStyle(.white)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 14)
-                                        .background(
-                                            RoboTheme.red,
-                                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        )
-                                }
-                                .disabled(isOpeningUpdate)
-                                .padding(.horizontal)
-                            } else {
-                                Text("The server did not provide an update download link.")
-                                    .font(.footnote)
-                                    .foregroundStyle(.white)
-                                    .multilineTextAlignment(.center)
-                            }
-                        }
-                    }
-                    Spacer(minLength: 40)
-                }
-                .padding(.horizontal, 16)
-            }
-        }
-    }
-
-    private func activate() {
-        isLoading = true
-        errorMessage = nil
-
-        Task {
-            do {
-                let result = try await RoboAPI.activate(key: key)
-
-                await MainActor.run {
-                    errorMessage = nil
-                }
-
-                // Only check online update metadata AFTER license verification.
-                // Required updates block access; optional updates are downloaded
-                // automatically before entering the main app.
-                if result.updateRequired {
-                    await MainActor.run {
-                        pendingUpdateURL = result.updateURL
-                        isLoading = false
-                        errorMessage = "UPDATE REQUIRED"
-                    }
-                    return
-                }
-
-                if let updateURL = result.updateURL {
-                    await MainActor.run {
-                        errorMessage = "License verified. Downloading update..."
-                    }
-                    _ = try await RoboAPI.downloadUpdate(from: updateURL)
-                }
-
-                await MainActor.run {
-                    licenseKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
-                    maskedKey = result.maskedKey
-                    expiresAtString = result.expiresAt
-                    accessToken = result.accessToken ?? ""
-                    refreshToken = result.refreshToken ?? ""
-                    isLoading = false
-                    errorMessage = nil
-                    onActivated()
-                }
-            } catch {
-                await MainActor.run {
-                    isLoading = false
-                    errorMessage = error.localizedDescription
-                }
-            }
-        }
-    }
-
-    private func openUpdate(url: URL) {
-        isOpeningUpdate = true
-        UIApplication.shared.open(url) { _ in
-            Task { @MainActor in
-                isOpeningUpdate = false
-            }
-        }
-    }
-
-}
-
-// MARK: - API
-
-private enum RoboAPI {    static let baseURL = URL(string: "https://shafayauth.lovable.app")!
-    static let productHeaderValue = "ROBO"
-
-    struct ActivationStart: Decodable {
-        let activationID: String
-        enum CodingKeys: String, CodingKey {
-            case activationID = "activation_id"
-        }
-    }
-
-    struct Profile: Decodable {
-        let maskedKey: String
-        let expiresAt: String
-        enum CodingKeys: String, CodingKey {
-            case maskedKey = "masked_key"
-            case expiresAt = "expires_at"
-        }
-    }
-
-    struct ActivationStatus: Decodable {
-        let status: String
-        let accessToken: String?
-        let refreshToken: String?
-        let credentials: Credentials?
-
-        enum CodingKeys: String, CodingKey {
-            case status
-            case accessToken = "access_token"
-            case refreshToken = "refresh_token"
-            case credentials
-        }
-
-        struct Credentials: Decodable {
-            let profile: Profile
-        }
-    }
-
-    struct ActivationResult {
-        let maskedKey: String
-        let expiresAt: String
-        let accessToken: String?
-        let refreshToken: String?
-        let updateRequired: Bool
-        let updateName: String
-        let updateVersion: String
-        let updateURL: URL?
-    }
-
-    struct StartupUpdate {
-        let required: Bool
-        let name: String
-        let version: String
-        let url: URL?
-    }
-
-    static func startupUpdate() async throws -> StartupUpdate {
-        let data = try await latestContent()
-        guard let root = try? JSONSerialization.jsonObject(with: data) else {
-            throw RoboAPIError.invalidResponse
-        }
-
-        var found: StartupUpdate?
-        findStartupUpdate(root, result: &found)
-        return found ?? StartupUpdate(required: false, name: "", version: "", url: nil)
-    }
-
-    private static func findStartupUpdate(_ value: Any, result: inout StartupUpdate?) {
-        guard result == nil else { return }
-
-        if let object = value as? [String: Any] {
-            let required = firstBool(object, keys: ["required_update", "update_required", "updateRequired"])
-            let updateObject = (object["update"] as? [String: Any]) ?? (object["app_update"] as? [String: Any])
-            let nestedRequired = firstBool(updateObject, keys: ["required", "required_update", "update_required", "updateRequired"])
-            let isRequired = required ?? nestedRequired
-
-            if isRequired == true {
-                let source = updateObject ?? object
-                let name = firstString(source, keys: ["name", "title", "update_name", "updateName", "update_title", "updateTitle"]) ?? "iOS Update"
-                let version = firstString(source, keys: ["version", "update_version", "updateVersion"]) ?? ""
-                let urlString = firstString(source, keys: ["url", "download_url", "downloadUrl", "install_url", "installUrl", "update_url", "updateUrl"])
-                result = StartupUpdate(required: true, name: name, version: version, url: urlString.flatMap(URL.init(string:)))
-                return
-            }
-
-            for child in object.values {
-                findStartupUpdate(child, result: &result)
-                if result != nil { return }
-            }
-        } else if let array = value as? [Any] {
-            for child in array {
-                findStartupUpdate(child, result: &result)
-                if result != nil { return }
-            }
-        }
-    }
-
-    static func latestContent() async throws -> Data {
-        var request = makeRequest(path: "v1/content/latest")
-        request.httpMethod = "GET"
-        return try await sendData(request)
-    }
-
-    static func fetchPatchPackages(category: String, appName: String) async throws -> [RoboOnlinePackage] {
-        let options = try await fetchPatchManifest(category: category)
-
-        return options.compactMap { option in
-            guard option.available else { return nil }
-            guard option.hasFile || option.downloadURL != nil else { return nil }
-
-            return RoboOnlinePackage(
-                id: option.id,
-                appName: appName,
-                name: option.name,
-                description: option.description,
-                version: option.version,
-                bundleID: option.bundleID,
-                category: category
-            )
-        }
-    }
-
-    private struct ParsedPatchOption {
-        let id: String
-        let category: String
-        let name: String
-        let description: String
-        let version: String
-        let bundleID: String?
-        let available: Bool
-        let hasFile: Bool
-        let downloadURL: URL?
-        let raw: [String: Any]
-    }
-
-    private static func fetchPatchManifest(category: String) async throws -> [ParsedPatchOption] {
-        guard var components = URLComponents(
-            string: "https://shafayauth.lovable.app/api/public/v1/patch/options"
-        ) else {
-            throw RoboAPIError.invalidResponse
-        }
-        components.queryItems = [URLQueryItem(name: "category", value: category)]
-        guard let url = components.url else {
-            throw RoboAPIError.invalidResponse
-        }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw RoboAPIError.invalidResponse
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            throw RoboAPIError.server("Patch options request failed (HTTP \(http.statusCode)).")
-        }
-        guard !data.isEmpty else {
-            throw RoboAPIError.server("The patch server returned an empty response.")
-        }
-
-        let json = try JSONSerialization.jsonObject(with: data)
-        var dictionaries: [[String: Any]] = []
-
-        func walk(_ value: Any) {
-            if let object = value as? [String: Any] {
-                dictionaries.append(object)
-                object.values.forEach(walk)
-            } else if let array = value as? [Any] {
-                array.forEach(walk)
-            }
-        }
-
-        walk(json)
-
-        var result: [ParsedPatchOption] = []
-        var seen = Set<String>()
-
-        for object in dictionaries {
-            guard let id = firstString(object, keys: [
-                "id", "option_id", "optionId", "patch_id", "patchId"
-            ]),
-            let name = firstString(object, keys: [
-                "name", "title", "display_name", "displayName"
-            ]) else {
-                continue
-            }
-
-            let available = firstBool(object, keys: [
-                "available", "is_available", "isAvailable", "enabled", "active"
-            ]) ?? true
-
-            guard available else { continue }
-
-            let directURL = firstString(object, keys: [
-                "download_url", "downloadUrl", "file_url", "fileUrl",
-                "download", "url"
-            ]).flatMap(URL.init(string:))
-
-            let nestedURL = findDownloadURL(in: object)
-            let downloadURL = directURL ?? nestedURL
-
-            let hasFile = firstBool(object, keys: [
-                "has_file", "hasFile", "file_available", "fileAvailable"
-            ]) ?? (downloadURL != nil)
-
-            guard hasFile || downloadURL != nil else { continue }
-
-            let categoryName = firstString(object, keys: [
-                "category", "category_name", "categoryName"
-            ]) ?? category
-
-            let key = categoryName + "|" + id
-            guard seen.insert(key).inserted else { continue }
-
-            result.append(
-                ParsedPatchOption(
-                    id: id,
-                    category: categoryName,
-                    name: name,
-                    description: firstString(object, keys: [
-                        "description", "details", "summary"
-                    ]) ?? "",
-                    version: firstString(object, keys: [
-                        "version", "patch_version", "patchVersion"
-                    ]) ?? "",
-                    bundleID: firstString(object, keys: [
-                        "bundle_id", "bundleID", "bundleId"
-                    ]),
-                    available: true,
-                    hasFile: hasFile,
-                    downloadURL: downloadURL,
-                    raw: object
-                )
-            )
-        }
-
-        guard !result.isEmpty else {
-            throw RoboAPIError.server("No downloadable patches are available for \(category).")
-        }
-
-        return result
-    }
-
-    private static func findDownloadURL(in value: Any) -> URL? {
-        if let object = value as? [String: Any] {
-            for key in ["download_url", "downloadUrl", "file_url", "fileUrl", "download", "url"] {
-                if let string = object[key] as? String,
-                   let url = URL(string: string),
-                   url.scheme?.lowercased() == "https" {
-                    return url
-                }
-            }
-
-            for child in object.values {
-                if let url = findDownloadURL(in: child) {
-                    return url
-                }
-            }
-        } else if let array = value as? [Any] {
-            for child in array {
-                if let url = findDownloadURL(in: child) {
-                    return url
-                }
-            }
-        }
-
-        return nil
-    }
-
-    struct DownloadedPatch {
-        let data: Data
-        let localURL: URL
-    }
-
-    static func downloadPackage(id: String, category: String) async throws -> DownloadedPatch {
-        let options = try await fetchPatchManifest(category: category)
-
-        guard let option = options.first(where: { $0.id == id }) else {
-            throw RoboAPIError.server("Patch is no longer available.")
-        }
-
-        guard let downloadURL = option.downloadURL else {
-            throw RoboAPIError.server("The patch file is not available from the server.")
-        }
-
-        var downloadRequest = URLRequest(url: downloadURL)
-        downloadRequest.httpMethod = "GET"
-        downloadRequest.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-        downloadRequest.cachePolicy = .reloadIgnoringLocalCacheData
-
-        let (patchData, patchResponse) = try await URLSession.shared.data(for: downloadRequest)
-
-        guard let patchHTTP = patchResponse as? HTTPURLResponse,
-              (200..<300).contains(patchHTTP.statusCode) else {
-            throw RoboAPIError.server("Patch download failed (HTTP \((patchResponse as? HTTPURLResponse)?.statusCode ?? 0)).")
-        }
-
-        guard !patchData.isEmpty else {
-            throw RoboAPIError.server("The patch file returned by the server is empty.")
-        }
-
-        let cacheDirectory = try FileManager.default.url(
-            for: .cachesDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        let localURL = cacheDirectory.appendingPathComponent("active_patch.3106")
-
-        if FileManager.default.fileExists(atPath: localURL.path) {
-            try FileManager.default.removeItem(at: localURL)
-        }
-
-        try patchData.write(to: localURL, options: .atomic)
-
-        return DownloadedPatch(data: patchData, localURL: localURL)
-    }
-
-    static func downloadUpdate(from url: URL) async throws -> Data {
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode) else {
-            throw RoboAPIError.server("The optional update download failed.")
-        }
-
-        guard !data.isEmpty else {
-            throw RoboAPIError.server("The optional update download was empty.")
-        }
-
-        // Keep the downloaded update available locally for the app's update
-        // handler. iOS does not permit a third-party app to silently install
-        // another IPA, so installation itself must be handled by the server's
-        // supported update mechanism.
-        let fileURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ROBO-iOS-update-(UUID().uuidString)")
-        try data.write(to: fileURL, options: .atomic)
-
-        return data
-    }
-
-    static func requestWritePermit() async throws {
-        var request = makeRequest(path: "api/v1/write-permit", authenticated: true)
-        request.httpMethod = "POST"
-        request.httpBody = Data("{}".utf8)
-        _ = try await sendData(request)
-    }
-
-    static func activate(key: String) async throws -> ActivationResult {
-        let trimmedKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedKey.isEmpty else {
-            throw RoboAPIError.server("Please enter a license key.")
-        }
-
-        guard let url = URL(string: "https://shafayauth.lovable.app/api/public/v1/verify-license") else {
-            throw RoboAPIError.invalidResponse
-        }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let deviceID = await UIDevice.current.identifierForVendor?.uuidString ?? ""
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "key": trimmedKey,
-            "device_id": deviceID,
-            "product_identifier": "freefire"
-        ])
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw RoboAPIError.invalidResponse
-        }
-
-        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        if http.statusCode == 403 || (object?["error"] as? String) == "device_limit_reached" {
-            throw RoboAPIError.server("Key is already bound to another device.")
-        }
-
-        guard (200..<300).contains(http.statusCode) else {
-            let message = firstString(object, keys: ["message", "error", "detail"])
-            throw RoboAPIError.server(message ?? "License verification failed.")
-        }
-
-        guard object?["success"] as? Bool == true else {
-            let message = firstString(object, keys: ["message", "error", "detail"])
-            throw RoboAPIError.server(message ?? "License verification failed.")
-        }
-
-        let status = firstString(object, keys: ["status"])?.lowercased() ?? ""
-        guard status.isEmpty || status == "active" || status == "valid" else {
-            throw RoboAPIError.server("License is not active.")
-        }
-
-        let expiresAt = firstString(object, keys: ["expires_at", "expiresAt"]) ?? ""
-        let maskedKey = maskLicenseKey(trimmedKey)
-
-        return ActivationResult(
-            maskedKey: maskedKey,
-            expiresAt: expiresAt,
-            accessToken: nil,
-            refreshToken: nil,
-            updateRequired: false,
-            updateName: "",
-            updateVersion: "",
-            updateURL: nil
-        )
-    }
-
-    private static func maskLicenseKey(_ key: String) -> String {
-        let parts = key.split(separator: "-").map(String.init)
-        guard parts.count >= 2 else {
-            return key.count > 8 ? String(key.prefix(4)) + "••••" + String(key.suffix(4)) : key
-        }
-        return parts.enumerated().map { index, part in
-            index == 0 || index == parts.count - 1 ? part : String(repeating: "•", count: part.count)
-        }.joined(separator: "-")
-    }
-
-    private static func firstString(
-        _ dictionary: [String: Any]?,
-        keys: [String]
-    ) -> String? {
-        guard let dictionary else { return nil }
-        for key in keys {
-            guard let value = dictionary[key] else { continue }
-            if let string = value as? String {
-                let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty { return trimmed }
-            }
-            if let number = value as? NSNumber {
-                return number.stringValue
-            }
-        }
-        return nil
-    }
-
-    private static func firstBool(
-        _ dictionary: [String: Any]?,
-        keys: [String]
-    ) -> Bool? {
-        guard let dictionary else { return nil }
-        for key in keys {
-            guard let value = dictionary[key] else { continue }
-            if let bool = value as? Bool { return bool }
-            if let number = value as? NSNumber { return number.boolValue }
-            if let string = value as? String {
-                switch string.lowercased() {
-                case "true", "1", "yes", "required": return true
-                case "false", "0", "no", "none": return false
-                default: break
-                }
-            }
-        }
-        return nil
-    }
-
-    private static func makeRequest(
-        path: String,
-        authenticated: Bool = false
-    ) -> URLRequest {
-        var request = URLRequest(url: baseURL.appendingPathComponent(path))
-        request.setValue(productHeaderValue, forHTTPHeaderField: "x-vita-product")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        if authenticated,
-           let token = UserDefaults.standard.string(forKey: "robo.accessToken"),
-           !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
-
-        return request
-    }
-
-    private static func send<T: Decodable>(_ request: URLRequest) async throws -> T {
-        let data = try await sendData(request)
-        do {
-            return try JSONDecoder().decode(T.self, from: data)
-        } catch {
-            throw RoboAPIError.invalidResponse
-        }
-    }
-
-    private static func sendData(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        guard let http = response as? HTTPURLResponse else {
-            throw RoboAPIError.invalidResponse
-        }
-
-        guard (200..<300).contains(http.statusCode) else {
-            if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                if let error = object["error"] as? String, !error.isEmpty {
-                    throw RoboAPIError.server(error)
-                }
-                if let message = object["message"] as? String, !message.isEmpty {
-                    throw RoboAPIError.server(message)
-                }
-                if let detail = object["detail"] as? String, !detail.isEmpty {
-                    throw RoboAPIError.server(detail)
-                }
-            }
-
-            throw RoboAPIError.server("HTTP \(http.statusCode)")
-        }
-
-        return data
+private enum SuperBuildStartupPolicy {
+    static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
+        true
     }
 }
 
@@ -2144,6 +797,7 @@ private struct RoboOnlinePackage: Identifiable, Hashable {
     let version: String
     let bundleID: String?
     let category: String
+    let safetyStatus: String
 
     init(
         id: String,
@@ -2152,7 +806,8 @@ private struct RoboOnlinePackage: Identifiable, Hashable {
         description: String,
         version: String,
         bundleID: String?,
-        category: String = ""
+        category: String = "",
+        safetyStatus: String = "SAFE"
     ) {
         self.id = id
         self.appName = appName
@@ -2161,125 +816,7 @@ private struct RoboOnlinePackage: Identifiable, Hashable {
         self.version = version
         self.bundleID = bundleID
         self.category = category
-    }
-}
-
-
-@MainActor
-private final class RoboOnlineContentStore: ObservableObject {
-    @Published private(set) var packages: [RoboOnlinePackage] = []
-    @Published private(set) var isLoading = false
-    @Published private(set) var errorMessage: String?
-
-    private var didRefresh = false
-
-    func refreshIfNeeded() {
-        guard !didRefresh else { return }
-        didRefresh = true
-        refresh()
-    }
-
-    func refresh() {
-        guard !isLoading else { return }
-        isLoading = true
-        errorMessage = nil
-
-        Task {
-            do {
-                let normal = try await Self.fetchOptions(category: "free_fire_india")
-                let max = try await Self.fetchOptions(category: "pubg_mobile")
-                let packages = Self.makePackages(normal: normal, max: max)
-
-                await MainActor.run {
-                    self.packages = packages
-                    self.isLoading = false
-                    if packages.isEmpty {
-                        self.errorMessage = "No available patches were returned by the server."
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    self.isLoading = false
-                    self.errorMessage = error.localizedDescription
-                }
-            }
-        }
-    }
-
-    private struct PatchOption {
-        let id: String
-        let category: String
-        let name: String
-        let description: String
-        let available: Bool
-        let hasFile: Bool
-    }
-
-    private static func fetchOptions(category: String) async throws -> [PatchOption] {
-        guard let url = URL(string: "https://shafayauth.lovable.app/api/public/v1/patch/options?category=\(category)") else {
-            throw RoboAPIError.invalidResponse
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode) else {
-            throw RoboAPIError.server("Patch options request failed.")
-        }
-
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let categories = root["categories"] as? [[String: Any]] else {
-            throw RoboAPIError.invalidResponse
-        }
-
-        var result: [PatchOption] = []
-        for categoryObject in categories {
-            let categoryName = (categoryObject["category"] as? String) ?? category
-            let options = (categoryObject["options"] as? [[String: Any]]) ?? []
-            for option in options {
-                guard let id = option["id"] as? String,
-                      let name = option["name"] as? String else { continue }
-                result.append(
-                    PatchOption(
-                        id: id,
-                        category: categoryName,
-                        name: name,
-                        description: option["description"] as? String ?? "",
-                        available: option["available"] as? Bool ?? false,
-                        hasFile: option["has_file"] as? Bool ?? false
-                    )
-                )
-            }
-        }
-        return result
-    }
-
-    private static func makePackages(normal: [PatchOption], max: [PatchOption]) -> [RoboOnlinePackage] {
-        let normalPackages = normal.filter { $0.available && $0.hasFile }.map {
-            RoboOnlinePackage(
-                id: $0.id,
-                appName: "Free Fire Normal",
-                name: $0.name,
-                description: $0.description,
-                version: "",
-                bundleID: nil
-            )
-        }
-
-        let maxPackages = max.filter { $0.available && $0.hasFile }.map {
-            RoboOnlinePackage(
-                id: $0.id,
-                appName: "Free Fire MAX",
-                name: $0.name,
-                description: $0.description,
-                version: "",
-                bundleID: nil
-            )
-        }
-
-        return normalPackages + maxPackages
+        self.safetyStatus = safetyStatus
     }
 }
 
@@ -2300,64 +837,199 @@ private enum RoboAPIError: LocalizedError {
     }
 }
 
-private struct RoboBottomBarButton: View {
-    let title: String
-    let systemImage: String
-    let isSelected: Bool
-    let action: () -> Void
+private enum RoboAPI {
+    static let baseURL = URL(string: "https://shafayauth.lovable.app")!
+    static let productIdentifier = "aimcore"
+    static let productHeaderValue = "AIMCORE"
 
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 19, weight: .semibold))
-
-                Text(title)
-                    .font(.system(size: 14, weight: .semibold))
-            }
-            .foregroundStyle(isSelected ? RoboTheme.red : Color.white.opacity(0.88))
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    struct ActivationResult {
+        let maskedKey: String
+        let expiresAt: String
     }
-}
 
-private struct RoboAppIconResourceView: View {
-    let resourceName: String
-
-    var body: some View {
-        Group {
-            if let image = loadImage() {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Image(systemName: "app.fill")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(RoboTheme.red)
-            }
+    static func activate(key: String) async throws -> ActivationResult {
+        let trimmedKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else {
+            throw RoboAPIError.server("Please enter a license key.")
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color.white.opacity(0.12), lineWidth: 0.6)
+        guard trimmedKey.uppercased().hasPrefix("AIMCORE-") else {
+            throw RoboAPIError.server("Use an AIMCORE- license key.")
+        }
+
+        let url = baseURL.appendingPathComponent("api/public/v1/verify-license")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let deviceID = UIDevice.current.identifierForVendor?.uuidString ?? ""
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "key": trimmedKey,
+            "device_id": deviceID,
+            "product_identifier": productIdentifier
+        ])
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw RoboAPIError.invalidResponse
+        }
+
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if http.statusCode == 403 || object?["code"] as? String == "device_limit" ||
+            object?["status"] as? String == "device_limit_reached" {
+            throw RoboAPIError.server(AIMText.value(.bound, language: .english))
+        }
+
+        guard (200..<300).contains(http.statusCode) else {
+            throw RoboAPIError.server(firstString(object, keys: ["error", "message", "detail"]) ?? "License verification failed.")
+        }
+
+        guard object?["valid"] as? Bool == true else {
+            let status = (object?["status"] as? String)?.lowercased() ?? ""
+            if status == "expired" {
+                throw RoboAPIError.server("License key has expired.")
+            }
+            throw RoboAPIError.server(firstString(object, keys: ["error", "message", "detail"]) ?? "License verification failed.")
+        }
+
+        let status = (object?["status"] as? String)?.lowercased() ?? ""
+        guard status.isEmpty || status == "active" || status == "valid" else {
+            throw RoboAPIError.server("License is not active.")
+        }
+
+        let expiresAt = firstString(object, keys: ["expires_at", "expiresAt"]) ?? ""
+        return ActivationResult(maskedKey: maskLicenseKey(trimmedKey), expiresAt: expiresAt)
+    }
+
+    static func fetchAIMCorePatches() async throws -> [RoboOnlinePackage] {
+        var components = URLComponents(url: baseURL.appendingPathComponent("api/public/v1/patch/options"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "app", value: productIdentifier)]
+
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            throw RoboAPIError.server("Patch options request failed.")
+        }
+
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let options = root["options"] as? [[String: Any]] else {
+            throw RoboAPIError.invalidResponse
+        }
+
+        return options.compactMap { option in
+            guard let id = firstString(option, keys: ["id"]),
+                  let name = firstString(option, keys: ["name"]) else { return nil }
+            let enabled = firstBool(option, keys: ["enabled", "available", "active"]) ?? true
+            let hasFile = firstBool(option, keys: ["has_file", "hasFile"]) ?? false
+            guard enabled && hasFile else { return nil }
+
+            return RoboOnlinePackage(
+                id: id,
+                appName: "AIM CORE",
+                name: name,
+                description: firstString(option, keys: ["description", "details"]) ?? "",
+                version: firstString(option, keys: ["version"]) ?? "",
+                bundleID: firstString(option, keys: ["bundle_id", "bundleID"]),
+                category: productIdentifier,
+                safetyStatus: firstString(option, keys: ["safety_status", "safetyStatus", "status"]) ?? "SAFE"
+            )
+        }
+    }
+
+    static func downloadPackage(id: String, category: String) async throws -> DownloadedPatch {
+        let patches = try await fetchAIMCorePatches()
+        guard let patch = patches.first(where: { $0.id == id }) else {
+            throw RoboAPIError.server("Patch is no longer available.")
+        }
+
+        var components = URLComponents(url: baseURL.appendingPathComponent("api/public/v1/patch/options"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "app", value: productIdentifier)]
+
+        let (data, response) = try await URLSession.shared.data(for: URLRequest(url: components.url!))
+        guard let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            throw RoboAPIError.server("Patch manifest request failed.")
+        }
+
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let options = root["options"] as? [[String: Any]],
+              let option = options.first(where: { firstString($0, keys: ["id"]) == id }),
+              let downloadString = firstString(option, keys: ["download_url", "downloadUrl", "url"]),
+              let downloadURL = URL(string: downloadString) else {
+            throw RoboAPIError.server("The patch file is not available from the server.")
+        }
+
+        var request = URLRequest(url: downloadURL)
+        request.httpMethod = "GET"
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+
+        let (patchData, patchResponse) = try await URLSession.shared.data(for: request)
+        guard let patchHTTP = patchResponse as? HTTPURLResponse,
+              (200..<300).contains(patchHTTP.statusCode),
+              !patchData.isEmpty else {
+            throw RoboAPIError.server("Patch download failed.")
+        }
+
+        let cacheDirectory = try FileManager.default.url(
+            for: .cachesDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
         )
+        let localURL = cacheDirectory.appendingPathComponent("aimcore-active-patch")
+        try? FileManager.default.removeItem(at: localURL)
+        try patchData.write(to: localURL, options: .atomic)
+
+        return DownloadedPatch(data: patchData, localURL: localURL)
     }
 
-    private func loadImage() -> UIImage? {
-        let ns = resourceName as NSString
-        let base = ns.deletingPathExtension
-        let ext = ns.pathExtension.isEmpty ? nil : ns.pathExtension
+    struct DownloadedPatch {
+        let data: Data
+        let localURL: URL
+    }
 
-        if let url = Bundle.main.url(forResource: base, withExtension: ext) {
-            return UIImage(contentsOfFile: url.path)
+    private static func maskLicenseKey(_ key: String) -> String {
+        let parts = key.split(separator: "-").map(String.init)
+        guard parts.count >= 2 else {
+            return key.count > 8 ? String(key.prefix(4)) + "••••" + String(key.suffix(4)) : key
         }
+        return parts.enumerated().map { index, part in
+            index == 0 || index == parts.count - 1 ? part : String(repeating: "•", count: part.count)
+        }.joined(separator: "-")
+    }
 
-        if let url = Bundle.main.url(forResource: resourceName, withExtension: nil) {
-            return UIImage(contentsOfFile: url.path)
+    private static func firstString(_ dictionary: [String: Any]?, keys: [String]) -> String? {
+        guard let dictionary else { return nil }
+        for key in keys {
+            if let string = dictionary[key] as? String, !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return string
+            }
+            if let number = dictionary[key] as? NSNumber {
+                return number.stringValue
+            }
         }
+        return nil
+    }
 
+    private static func firstBool(_ dictionary: [String: Any]?, keys: [String]) -> Bool? {
+        guard let dictionary else { return nil }
+        for key in keys {
+            if let bool = dictionary[key] as? Bool { return bool }
+            if let number = dictionary[key] as? NSNumber { return number.boolValue }
+            if let string = dictionary[key] as? String {
+                switch string.lowercased() {
+                case "true", "1", "yes", "enabled": return true
+                case "false", "0", "no", "disabled": return false
+                default: break
+                }
+            }
+        }
         return nil
     }
 }
