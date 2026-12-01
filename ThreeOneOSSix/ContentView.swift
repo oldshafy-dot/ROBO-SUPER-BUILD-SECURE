@@ -256,14 +256,16 @@ private struct AIMHeader: View {
     @AppStorage("aim.language") private var languageCode = AIMLanguage.english.rawValue
 
     var body: some View {
-        HStack {
-            Spacer()
+        ZStack {
             Text("AIM CORE")
                 .font(.system(size: 36, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .shadow(color: AIMTheme.purple.opacity(0.8), radius: 14)
-            Spacer()
-            AIMLanguageButton(languageCode: $languageCode)
+
+            HStack {
+                Spacer()
+                AIMLanguageButton(languageCode: $languageCode)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.top, 10)
@@ -555,10 +557,10 @@ private struct AIMPatchCard: View {
                         .fill(AIMTheme.green)
                         .frame(width: 8, height: 8)
                         .shadow(color: AIMTheme.green.opacity(0.8), radius: 7)
-                    Text(AIMText.value(.safe, language: language))
+                    Text(package.safetyStatus.uppercased())
                         .font(.caption.weight(.bold))
                         .tracking(1.4)
-                        .foregroundStyle(AIMTheme.green)
+                        .foregroundStyle(package.safetyStatus.uppercased() == "SAFE" ? AIMTheme.green : Color.red)
                 }
 
                 Button {
