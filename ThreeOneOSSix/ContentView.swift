@@ -573,7 +573,7 @@ private struct AIMPatchCard: View {
                         .padding(.vertical, 17)
                         .background(
                             isApplied
-                                ? AIMTheme.green
+                                ? LinearGradient(colors: [AIMTheme.green, AIMTheme.green], startPoint: .leading, endPoint: .trailing)
                                 : LinearGradient(
                                     colors: [AIMTheme.lightPurple, AIMTheme.purple],
                                     startPoint: .topLeading,
@@ -864,7 +864,7 @@ private enum RoboAPI {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        let deviceID = UIDevice.current.identifierForVendor?.uuidString ?? ""
+        let deviceID = await MainActor.run { UIDevice.current.identifierForVendor?.uuidString ?? "" }
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "key": trimmedKey,
             "device_id": deviceID,
@@ -1034,4 +1034,14 @@ private enum RoboAPI {
         }
         return nil
     }
+}
+
+
+// Compatibility shims for legacy views still included in the target.
+private struct RoboTheme {
+    static let red = AIMTheme.purple
+}
+
+private struct RoboBackground: View {
+    var body: some View { AIMWallpaperBackground() }
 }
