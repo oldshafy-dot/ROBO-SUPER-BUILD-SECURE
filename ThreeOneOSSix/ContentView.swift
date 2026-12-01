@@ -4,23 +4,10 @@ import AVFoundation
 import CryptoKit
 
 private enum SuperBuildStartupPolicy {
+    // Startup entry is intentionally non-blocking. Exploit compatibility
+    // remains governed by ExploitSupportPolicy/AppState and is not changed here.
     static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        guard minor >= 0, patch >= 0 else { return false }
-
-        switch major {
-        case 17:
-            return true
-        case 18:
-            return minor < 7 || (minor == 7 && patch <= 1)
-        case 26:
-            return (minor == 6 && patch >= 2) || (minor == 7 && patch <= 2)
-        case 27:
-            if minor < 2 { return true }
-            if minor == 2 { return patch <= 1 }
-            return minor == 3 && build == "24C5037i"
-        default:
-            return false
-        }
+        true
     }
 }
 
