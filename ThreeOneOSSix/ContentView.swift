@@ -210,7 +210,7 @@ private struct LicenseVerificationGateView: View {
                     .tint(RoboTheme.red)
                     .scaleEffect(1.2)
 
-                Text("iOS")
+                Text("SIFU iOS")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
 
                 Text("Verifying license...")
@@ -245,7 +245,7 @@ private struct StartupUpdateGateView: View {
                     .font(.system(size: 54, weight: .semibold))
                     .foregroundStyle(RoboTheme.red)
 
-                Text("iOS")
+                Text("SIFU iOS")
                     .font(.largeTitle.weight(.bold))
 
                 if isChecking {
@@ -1180,7 +1180,7 @@ private struct AccountView: View {
                     Text("App Name")
                         .foregroundStyle(.white)
                     Spacer()
-                    Text("iOS")
+                    Text("SIFU iOS")
                         .fontWeight(.semibold)
                         .foregroundStyle(.white)
                 }
@@ -1201,7 +1201,7 @@ private struct AccountView: View {
     private var brandBanner: some View {
         TransparentBanner {
             HStack(spacing: 10) {
-                Text("iOS")
+                Text("SIFU iOS")
                     .font(.title3.weight(.bold))
                 Text("SUPER BUILD")
                     .font(.caption.weight(.bold))
@@ -1237,7 +1237,7 @@ private struct AccountView: View {
                     Text("Expires \(formattedExpiry)")
                         .font(.subheadline.weight(.semibold))
 
-                    Text("iOS")
+                    Text("SIFU iOS")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.white)
                 }
@@ -1355,7 +1355,7 @@ private struct StartupUpdateView: View {
                 VStack(spacing: 20) {
                     Spacer(minLength: 70)
 
-                    Text("iOS")
+                    Text("SIFU iOS")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
 
                     Text("UPDATE")
@@ -1468,7 +1468,7 @@ private struct KeyActivationView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 20) {
                     Spacer(minLength: 48)
-                    Text("iOS")
+                    Text("SIFU iOS")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                     Text("SUPER BUILD")
                         .font(.caption.weight(.bold))
