@@ -193,6 +193,7 @@ private struct AIMWallpaperBackground: View {
             Image("aimcore-wallpaper")
                 .resizable()
                 .scaledToFill()
+                .scaleEffect(1.08)
                 .opacity(0.92)
                 .blur(radius: 0.1)
 
@@ -524,8 +525,10 @@ private struct AIMCoreHomeView: View {
             patches = try await RoboAPI.fetchAIMCorePatches()
             patchStore.reload()
         } catch {
-            patches = []
-            self.error = error.localizedDescription
+            // Keep already-loaded patches visible if a refresh temporarily fails.
+            if patches.isEmpty {
+                self.error = error.localizedDescription
+            }
         }
         loading = false
     }
@@ -910,6 +913,7 @@ private enum RoboAPI {
         var request = URLRequest(url: components.url!)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(productHeaderValue, forHTTPHeaderField: "x-vita-product")
         request.cachePolicy = .reloadIgnoringLocalCacheData
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -927,7 +931,8 @@ private enum RoboAPI {
             guard let id = firstString(option, keys: ["id"]),
                   let name = firstString(option, keys: ["name"]) else { return nil }
             let enabled = firstBool(option, keys: ["enabled", "available", "active"]) ?? true
-            let hasFile = firstBool(option, keys: ["has_file", "hasFile"]) ?? false
+            let downloadString = firstString(option, keys: ["download_url", "downloadUrl", "url"])
+            let hasFile = firstBool(option, keys: ["has_file", "hasFile"]) ?? (downloadString != nil)
             guard enabled && hasFile else { return nil }
 
             return RoboOnlinePackage(
@@ -969,9 +974,16 @@ private enum RoboAPI {
         var request = URLRequest(url: downloadURL)
         request.httpMethod = "GET"
         request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
+        request.setValue(productHeaderValue, forHTTPHeaderField: "x-vita-product")
         request.cachePolicy = .reloadIgnoringLocalCacheData
 
-        let (patchData, patchResponse) = try await URLSession.shared.data(for: request)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 60
+        configuration.timeoutIntervalForResource = 600
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+
+        let (patchData, patchResponse) = try await session.data(for: request)
         guard let patchHTTP = patchResponse as? HTTPURLResponse,
               (200..<300).contains(patchHTTP.statusCode),
               !patchData.isEmpty else {
