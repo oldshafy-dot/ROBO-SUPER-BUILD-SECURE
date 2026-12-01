@@ -923,9 +923,11 @@ private enum RoboAPI {
         }
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let options = root["options"] as? [[String: Any]] else {
+              let categories = root["categories"] as? [[String: Any]] else {
             throw RoboAPIError.invalidResponse
         }
+
+        let options = categories.flatMap { $0["options"] as? [[String: Any]] ?? [] }
 
         return options.compactMap { option in
             guard let id = firstString(option, keys: ["id"]),
@@ -964,8 +966,12 @@ private enum RoboAPI {
         }
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let options = root["options"] as? [[String: Any]],
-              let option = options.first(where: { firstString($0, keys: ["id"]) == id }),
+              let categories = root["categories"] as? [[String: Any]] else {
+            throw RoboAPIError.invalidResponse
+        }
+
+        let options = categories.flatMap { $0["options"] as? [[String: Any]] ?? [] }
+        guard let option = options.first(where: { firstString($0, keys: ["id"]) == id }),
               let downloadString = firstString(option, keys: ["download_url", "downloadUrl", "url"]),
               let downloadURL = URL(string: downloadString) else {
             throw RoboAPIError.server("The patch file is not available from the server.")
