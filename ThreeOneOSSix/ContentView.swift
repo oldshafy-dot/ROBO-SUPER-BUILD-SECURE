@@ -2,9 +2,9 @@ import SwiftUI
 import UIKit
 
 private enum AIMLanguage: String, CaseIterable, Identifiable {
-    case english = "en"
-    case urdu = "ur"
     case chinese = "zh-Hans"
+    case english = "en"
+    case bengali = "bn"
     case korean = "ko"
     case vietnamese = "vi"
 
@@ -12,9 +12,9 @@ private enum AIMLanguage: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .english: return "English"
-        case .urdu: return "اردو"
         case .chinese: return "中文"
+        case .english: return "English"
+        case .bengali: return "বাংলা"
         case .korean: return "한국어"
         case .vietnamese: return "Tiếng Việt"
         }
@@ -33,19 +33,19 @@ private enum AIMText {
                 .applySuccess: "Patch applied successfully.", .restoreSuccess: "Patch restored successfully.",
                 .error: "Something went wrong.", .bound: "Key is already bound to another device."
             ],
-            .urdu: [
-                .activate: "فعال کریں", .licenseKey: "لائسنس کی", .noKey: "کلید نہیں؟ اپنے سیلر سے رابطہ کریں",
-                .verifying: "لائسنس کی تصدیق ہو رہی ہے…", .unsupported: "غیر معاون iOS ورژن",
-                .patches: "پیچز", .safe: "محفوظ", .inject: "INJECT CORE", .bypass: "BYPASS",
-                .remaining: "باقی", .expiry: "میعاد ختم ہونے کی تاریخ", .signOut: "سائن آؤٹ",
-                .loading: "آن لائن پیچز چیک ہو رہے ہیں…", .noPatches: "اس وقت کوئی پیچ دستیاب نہیں۔",
-                .applySuccess: "پیچ کامیابی سے اپلائی ہو گیا۔", .restoreSuccess: "پیچ کامیابی سے بحال ہو گیا۔",
-                .error: "کچھ غلط ہو گیا۔", .bound: "یہ کی پہلے سے کسی دوسرے ڈیوائس سے منسلک ہے۔"
+            .bengali: [
+                .activate: "সক্রিয় করুন", .licenseKey: "লাইসেন্স কী", .noKey: "কী নেই? আপনার বিক্রেতার সাথে যোগাযোগ করুন",
+                .verifying: "লাইসেন্স যাচাই করা হচ্ছে…", .unsupported: "অসমর্থিত iOS সংস্করণ",
+                .patches: "প্যাচ", .safe: "নিরাপদ", .inject: "কোর চালু করুন", .bypass: "বাইপাস",
+                .remaining: "অবশিষ্ট", .expiry: "মেয়াদ শেষের তারিখ", .signOut: "সাইন আউট",
+                .loading: "অনলাইন প্যাচ পরীক্ষা করা হচ্ছে…", .noPatches: "বর্তমানে কোনো প্যাচ পাওয়া যায়নি।",
+                .applySuccess: "প্যাচ সফলভাবে প্রয়োগ হয়েছে।", .restoreSuccess: "প্যাচ সফলভাবে পুনরুদ্ধার হয়েছে।",
+                .error: "কিছু ভুল হয়েছে।", .bound: "এই কীটি ইতিমধ্যে অন্য ডিভাইসের সাথে যুক্ত।"
             ],
             .chinese: [
                 .activate: "激活", .licenseKey: "许可证密钥", .noKey: "没有密钥？联系您的卖家",
                 .verifying: "正在验证许可证…", .unsupported: "不支持的 iOS 版本",
-                .patches: "补丁", .safe: "安全", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .patches: "补丁", .safe: "安全", .inject: "注入核心", .bypass: "绕过",
                 .remaining: "剩余", .expiry: "到期日期", .signOut: "退出登录",
                 .loading: "正在检查在线补丁…", .noPatches: "当前没有可用补丁。",
                 .applySuccess: "补丁应用成功。", .restoreSuccess: "补丁恢复成功。",
@@ -54,7 +54,7 @@ private enum AIMText {
             .korean: [
                 .activate: "활성화", .licenseKey: "라이선스 키", .noKey: "키가 없나요? 판매자에게 문의하세요",
                 .verifying: "라이선스 확인 중…", .unsupported: "지원되지 않는 iOS 버전",
-                .patches: "패치", .safe: "안전", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .patches: "패치", .safe: "안전", .inject: "코어 주입", .bypass: "바이패스",
                 .remaining: "남음", .expiry: "만료 날짜", .signOut: "로그아웃",
                 .loading: "온라인 패치 확인 중…", .noPatches: "현재 사용할 수 있는 패치가 없습니다.",
                 .applySuccess: "패치가 성공적으로 적용되었습니다.", .restoreSuccess: "패치가 성공적으로 복원되었습니다.",
@@ -63,14 +63,14 @@ private enum AIMText {
             .vietnamese: [
                 .activate: "Kích hoạt", .licenseKey: "Khóa giấy phép", .noKey: "Không có key? Liên hệ người bán",
                 .verifying: "Đang xác minh giấy phép…", .unsupported: "Phiên bản iOS không được hỗ trợ",
-                .patches: "Bản vá", .safe: "AN TOÀN", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .patches: "Bản vá", .safe: "AN TOÀN", .inject: "TIÊM LÕI", .bypass: "BỎ QUA",
                 .remaining: "CÒN LẠI", .expiry: "NGÀY HẾT HẠN", .signOut: "ĐĂNG XUẤT",
                 .loading: "Đang kiểm tra bản vá trực tuyến…", .noPatches: "Hiện không có bản vá.",
                 .applySuccess: "Đã áp dụng bản vá.", .restoreSuccess: "Đã khôi phục bản vá.",
                 .error: "Đã xảy ra lỗi.", .bound: "Key này đã được liên kết với thiết bị khác."
             ]
         ]
-        return values[language]?[key] ?? values[.english]![key]!
+        return values[language]?[key] ?? values[.chinese]![key]!
     }
 
     enum Key: Hashable {
@@ -85,7 +85,7 @@ struct ContentView: View {
     @AppStorage("robo.licenseKey") private var licenseKey = ""
     @AppStorage("robo.maskedKey") private var maskedKey = ""
     @AppStorage("robo.expiresAt") private var expiresAtString = ""
-    @AppStorage("aim.language") private var languageCode = AIMLanguage.english.rawValue
+    @AppStorage("aim.language") private var languageCode = AIMLanguage.chinese.rawValue
 
     @State private var isCheckingLicense = true
     @State private var supported = true
@@ -243,7 +243,8 @@ private struct AIMGlass<Content: View>: View {
 
     var body: some View {
         content()
-            .padding(18)
+            .padding(14)
+            .frame(maxWidth: .infinity)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -259,7 +260,9 @@ private struct AIMHeader: View {
     var body: some View {
         ZStack {
             Text("AIM CORE")
-                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .minimumScaleFactor(0.72)
+                .lineLimit(1)
                 .foregroundStyle(.white)
                 .shadow(color: AIMTheme.purple.opacity(0.8), radius: 14)
 
@@ -268,8 +271,8 @@ private struct AIMHeader: View {
                 AIMLanguageButton(languageCode: $languageCode)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 10)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
     }
 }
 
@@ -348,7 +351,7 @@ private struct AIMLicenseView: View {
                                 .textInputAutocapitalization(.characters)
                                 .autocorrectionDisabled()
                                 .foregroundStyle(.white)
-                                .padding(.horizontal, 16)
+                                .padding(.horizontal, 10)
                                 .padding(.vertical, 15)
                                 .background(
                                     Color.white.opacity(0.06),
@@ -445,7 +448,7 @@ private struct AIMCoreHomeView: View {
             AIMWallpaperBackground()
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
+                VStack(spacing: 12) {
                     AIMHeader(language: language)
 
                     VStack(spacing: 6) {
@@ -456,12 +459,15 @@ private struct AIMCoreHomeView: View {
 
                         if patches.isEmpty == false {
                             Text(patches.first?.name ?? "")
-                                .font(.title2.weight(.bold))
+                                .font(.system(size: 20, weight: .bold, design: .rounded))
+                                .minimumScaleFactor(0.72)
+                                .lineLimit(2)
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .padding(.top, 12)
+                    .padding(.top, 4)
 
                     if loading {
                         ProgressView()
@@ -550,9 +556,12 @@ private struct AIMPatchCard: View {
         AIMGlass {
             VStack(spacing: 14) {
                 Text(package.name)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .minimumScaleFactor(0.70)
+                    .lineLimit(2)
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
 
                 HStack(spacing: 8) {
@@ -570,10 +579,12 @@ private struct AIMPatchCard: View {
                     isApplied ? restore() : inject()
                 } label: {
                     Text(AIMText.value(isApplied ? .bypass : .inject, language: language))
-                        .font(.system(size: 20, weight: .heavy, design: .rounded))
+                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .minimumScaleFactor(0.72)
+                        .lineLimit(1)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 17)
+                        .padding(.vertical, 14)
                         .background(
                             isApplied
                                 ? LinearGradient(colors: [AIMTheme.green, AIMTheme.green], startPoint: .leading, endPoint: .trailing)
@@ -735,7 +746,9 @@ private struct AIMLicenseTimer: View {
                 let remaining = max(0, Int((expiryDate ?? context.date).timeIntervalSince(context.date)))
                 VStack(spacing: 9) {
                     Text(formattedRemaining(remaining))
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .minimumScaleFactor(0.72)
+                        .lineLimit(1)
                         .monospacedDigit()
                         .foregroundStyle(.white)
 
@@ -756,7 +769,9 @@ private struct AIMLicenseTimer: View {
                     .foregroundStyle(AIMTheme.lightPurple)
 
                 Text(formattedExpiry)
-                    .font(.headline.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .minimumScaleFactor(0.70)
+                    .lineLimit(1)
                     .foregroundStyle(.white)
             }
             .frame(maxWidth: .infinity)
