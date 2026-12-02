@@ -8,40 +8,35 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: aim-core-fast-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: macos-14
-    timeout-minutes: 25
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: |
-          sudo xcode-select -s /Applications/Xcode_16.4.app
-          xcodebuild -version
-
       - name: Build unsigned app
+        shell: bash
         run: |
           set -euo pipefail
+          xcode-select -p
+          xcodebuild -version
           rm -rf "$RUNNER_TEMP/DerivedData"
-          xcodebuild \
-            -project ThreeOneOSSix.xcodeproj \
-            -scheme 3106 \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+          xcodebuild \\
+            -project ThreeOneOSSix.xcodeproj \\
+            -scheme 3106 \\
+            -configuration Release \\
+            -sdk iphoneos \\
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
+            CODE_SIGNING_ALLOWED=NO \\
+            CODE_SIGNING_REQUIRED=NO \\
+            CODE_SIGN_IDENTITY="" \\
             build
 
       - name: Package IPA
+        shell: bash
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/3106.app"
