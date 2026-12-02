@@ -340,18 +340,9 @@ private struct AIMLicenseView: View {
             AIMWallpaperBackground()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
-                    ZStack {
-                        Text("AIM CORE")
-                            .font(.system(size: 38, weight: .bold, design: .rounded))
-                            .minimumScaleFactor(0.8)
-                            .lineLimit(1)
-                            .foregroundStyle(.white)
-                            .shadow(color: AIMTheme.purple.opacity(0.8), radius: 14)
-
-                        HStack {
-                            Spacer()
-                            AIMLanguageButton(languageCode: $languageCode)
-                        }
+                    HStack {
+                        Spacer()
+                        AIMLanguageButton(languageCode: $languageCode)
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
