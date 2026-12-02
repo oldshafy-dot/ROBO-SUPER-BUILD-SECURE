@@ -27,7 +27,7 @@ private enum AIMText {
             .english: [
                 .activate: "Activate", .licenseKey: "License Key", .noKey: "No key? Contact your seller",
                 .verifying: "Verifying license…", .unsupported: "Unsupported iOS version",
-                .patches: "Patches", .safe: "SAFE", .inject: "INJECT CORE", .bypass: "BYPASS",
+                .patches: "CORES", .safe: "SAFE", .inject: "INJECT CORE", .bypass: "BYPASS",
                 .remaining: "REMAINING", .expiry: "EXPIRY DATE", .signOut: "SIGN OUT",
                 .loading: "Checking online patches…", .noPatches: "No patches are currently available.",
                 .applySuccess: "Patch applied successfully.", .restoreSuccess: "Patch restored successfully.",
