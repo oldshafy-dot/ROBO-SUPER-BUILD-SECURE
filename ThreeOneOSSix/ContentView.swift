@@ -245,7 +245,10 @@ private struct AIMGlass<Content: View>: View {
         content()
             .padding(14)
             .frame(maxWidth: .infinity)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(
+                Color.white.opacity(0.05),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .stroke(AIMTheme.border, lineWidth: 0.8)
