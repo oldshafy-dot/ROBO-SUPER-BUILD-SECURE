@@ -246,7 +246,7 @@ private struct AIMGlass<Content: View>: View {
             .padding(14)
             .frame(maxWidth: .infinity)
             .background(
-                Color.white.opacity(0.05),
+                Color.white.opacity(0.075),
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
             .overlay(
@@ -356,10 +356,17 @@ private struct AIMLicenseView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
 
-                    Spacer(minLength: 54)
+                    Spacer(minLength: 76)
 
                     AIMGlass {
                         VStack(spacing: 16) {
+                            Text("AIM CORE")
+                                .font(.system(size: 27, weight: .bold, design: .rounded))
+                                .minimumScaleFactor(0.8)
+                                .lineLimit(1)
+                                .foregroundStyle(.white)
+                                .shadow(color: AIMTheme.purple.opacity(0.65), radius: 8)
+
                             Text(AIMText.value(.licenseKey, language: language))
                                 .font(.title3.weight(.bold))
                                 .foregroundStyle(AIMTheme.lightPurple)
