@@ -340,15 +340,29 @@ private struct AIMLicenseView: View {
             AIMWallpaperBackground()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
-                    AIMHeader(language: language)
+                    ZStack {
+                        Text("AIM CORE")
+                            .font(.system(size: 38, weight: .bold, design: .rounded))
+                            .minimumScaleFactor(0.8)
+                            .lineLimit(1)
+                            .foregroundStyle(.white)
+                            .shadow(color: AIMTheme.purple.opacity(0.8), radius: 14)
 
-                    Spacer(minLength: 28)
+                        HStack {
+                            Spacer()
+                            AIMLanguageButton(languageCode: $languageCode)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+
+                    Spacer(minLength: 54)
 
                     AIMGlass {
                         VStack(spacing: 16) {
                             Text(AIMText.value(.licenseKey, language: language))
-                                .font(.title2.weight(.bold))
-                                .foregroundStyle(.white)
+                                .font(.title3.weight(.bold))
+                                .foregroundStyle(AIMTheme.lightPurple)
 
                             TextField("AIMCORE-XXXXXXXXXXXX", text: $key)
                                 .textInputAutocapitalization(.characters)
