@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 30
 
     steps:
@@ -21,19 +21,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcode-select -p
           xcodebuild -version
           rm -rf "$RUNNER_TEMP/DerivedData"
-          xcodebuild \\
-            -project ThreeOneOSSix.xcodeproj \\
-            -scheme 3106 \\
-            -configuration Release \\
-            -sdk iphoneos \\
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
-            CODE_SIGNING_ALLOWED=NO \\
-            CODE_SIGNING_REQUIRED=NO \\
-            CODE_SIGN_IDENTITY="" \\
-            build
+          xcodebuild             -project ThreeOneOSSix.xcodeproj             -scheme 3106             -configuration Release             -sdk iphoneos             -derivedDataPath "$RUNNER_TEMP/DerivedData"             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             build
 
       - name: Package IPA
         shell: bash
