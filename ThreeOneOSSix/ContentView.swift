@@ -193,7 +193,6 @@ private struct AIMWallpaperBackground: View {
             Image("aimcore-wallpaper")
                 .resizable()
                 .scaledToFill()
-                .scaleEffect(1.08)
                 .opacity(0.92)
                 .blur(radius: 0.1)
 
@@ -402,7 +401,7 @@ private struct AIMLicenseView: View {
 
                     Spacer(minLength: 36)
                 }
-                .padding(.horizontal, 16)
+                .frame(width: max(1, UIScreen.main.bounds.width - 32))
             }
         }
     }
@@ -517,7 +516,7 @@ private struct AIMCoreHomeView: View {
                     .padding(.top, 4)
                     .padding(.bottom, 28)
                 }
-                .padding(.horizontal, 16)
+                .frame(width: max(1, UIScreen.main.bounds.width - 32))
             }
         }
         .task { await refreshPatches() }
