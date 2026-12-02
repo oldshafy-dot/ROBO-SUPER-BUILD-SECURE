@@ -193,6 +193,7 @@ private struct AIMWallpaperBackground: View {
             Image("aimcore-wallpaper")
                 .resizable()
                 .scaledToFill()
+                .scaleEffect(1.08)
                 .opacity(0.92)
                 .blur(radius: 0.1)
 
