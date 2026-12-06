@@ -884,7 +884,6 @@ private struct AIMDNSInstaller: View {
 
             manager.localizedDescription = Self.configurationName
             manager.dnsSettings = settings
-            manager.isEnabled = true
 
             manager.saveToPreferences { saveError in
                 if let saveError {
