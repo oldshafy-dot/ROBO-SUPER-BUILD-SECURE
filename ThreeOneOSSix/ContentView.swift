@@ -775,6 +775,9 @@ private struct AIMDNSInstaller: View {
 
     private let profileURL = URL(string: "https://raw.githubusercontent.com/oldshafy-dot/ROBO-SUPER-BUILD-SECURE/main/ThreeOneOSSix/AIM_CORE%20%281%29.mobileconfig")!
 
+    @State private var downloading = false
+    @State private var error: String?
+
     var body: some View {
         AIMGlass {
             VStack(spacing: 12) {
@@ -783,31 +786,112 @@ private struct AIMDNSInstaller: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
 
-                Text("Tap Install DNS. iOS will open/download the configuration profile. Then open Settings, install the profile, and the DNS will apply.")
+                Text("Tap Install DNS to download the configuration profile. iOS will then hand the profile to the system for installation.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.72))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Button {
-                    UIApplication.shared.open(profileURL, options: [:], completionHandler: nil)
+                    installDNS()
                 } label: {
-                    Text("Install DNS")
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(
-                            LinearGradient(
-                                colors: [AIMTheme.lightPurple, AIMTheme.purple],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        )
+                    Group {
+                        if downloading {
+                            ProgressView().tint(.white)
+                        } else {
+                            Text("Install DNS")
+                        }
+                    }
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(
+                        LinearGradient(
+                            colors: [AIMTheme.lightPurple, AIMTheme.purple],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    )
+                }
+                .disabled(downloading)
+
+                if let error {
+                    Text(error)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(AIMTheme.lightPurple)
+                        .multilineTextAlignment(.center)
                 }
             }
         }
+    }
+
+    private func installDNS() {
+        downloading = true
+        error = nil
+
+        Task {
+            do {
+                var request = URLRequest(url: profileURL)
+                request.httpMethod = "GET"
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse,
+                      (200..<300).contains(http.statusCode),
+                      !data.isEmpty else {
+                    throw URLError(.badServerResponse)
+                }
+
+                let fileURL = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("AIM_CORE (1).mobileconfig")
+                try? FileManager.default.removeItem(at: fileURL)
+                try data.write(to: fileURL, options: .atomic)
+
+                await MainActor.run {
+                    downloading = false
+                    presentProfile(fileURL)
+                }
+            } catch {
+                await MainActor.run {
+                    downloading = false
+                    self.error = "DNS profile could not be downloaded."
+                }
+            }
+        }
+    }
+
+    private func presentProfile(_ fileURL: URL) {
+        guard let controller = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .flatMap({ $0.windows })
+            .first(where: { $0.isKeyWindow })?
+            .rootViewController else {
+            error = "Unable to open the DNS profile."
+            return
+        }
+
+        let interaction = UIDocumentInteractionController(url: fileURL)
+        DNSDocumentPresenter.shared.controller = interaction
+        interaction.delegate = DNSDocumentPresenter.shared
+        interaction.presentPreview(animated: true)
+    }
+}
+
+private final class DNSDocumentPresenter: NSObject, UIDocumentInteractionControllerDelegate {
+    static let shared = DNSDocumentPresenter()
+
+    var controller: UIDocumentInteractionController?
+
+    func documentInteractionControllerViewControllerForPreview(
+        _ controller: UIDocumentInteractionController
+    ) -> UIViewController {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .first(where: { $0.isKeyWindow })?
+            .rootViewController ?? UIViewController()
     }
 }
 
