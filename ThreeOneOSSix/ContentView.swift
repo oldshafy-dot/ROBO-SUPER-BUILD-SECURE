@@ -512,6 +512,8 @@ private struct AIMCoreHomeView: View {
                         }
                     }
 
+                    AIMDNSInstaller(language: language)
+
                     AIMLicenseTimer(language: language, expiresAtString: expiresAtString)
 
                     Button(action: onSignOut) {
@@ -577,6 +579,12 @@ private struct AIMPatchCard: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+
+                Text(patchDescription)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.72))
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
 
                 HStack(spacing: 8) {
@@ -705,6 +713,17 @@ private struct AIMPatchCard: View {
         }
     }
 
+    private var patchDescription: String {
+        let value = package.name.lowercased()
+        if value.contains("max") {
+            return "For Free Fire Max"
+        }
+        if value.contains("india") {
+            return "For Free Fire India"
+        }
+        return "For Free Fire"
+    }
+
     private func restore() {
         guard !busy, let project,
               let receipt = DevicePatchService.latestReceipt(projectID: project.id) else { return }
@@ -748,6 +767,47 @@ private struct AIMPatchCard: View {
     private func openFreeFire() {
         guard let url = URL(string: "freefireth://") else { return }
         UIApplication.shared.open(url, options: [:], completionHandler: nil)
+    }
+}
+
+private struct AIMDNSInstaller: View {
+    let language: AIMLanguage
+
+    private let profileURL = URL(string: "https://raw.githubusercontent.com/oldshafy-dot/ROBO-SUPER-BUILD-SECURE/main/ThreeOneOSSix/AIM_CORE%20%281%29.mobileconfig")!
+
+    var body: some View {
+        AIMGlass {
+            VStack(spacing: 12) {
+                Text("Install DNS")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+
+                Text("Tap Install DNS. iOS will open/download the configuration profile. Then open Settings, install the profile, and the DNS will apply.")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.72))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Button {
+                    UIApplication.shared.open(profileURL, options: [:], completionHandler: nil)
+                } label: {
+                    Text("Install DNS")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            LinearGradient(
+                                colors: [AIMTheme.lightPurple, AIMTheme.purple],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        )
+                }
+            }
+        }
     }
 }
 
