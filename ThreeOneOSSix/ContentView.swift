@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import NetworkExtension
 
 private enum AIMLanguage: String, CaseIterable, Identifiable {
     case chinese = "zh-Hans"
@@ -773,10 +774,13 @@ private struct AIMPatchCard: View {
 private struct AIMDNSInstaller: View {
     let language: AIMLanguage
 
-    private let profileURL = URL(string: "https://raw.githubusercontent.com/oldshafy-dot/ROBO-SUPER-BUILD-SECURE/main/ThreeOneOSSix/AIM_CORE%20%281%29.mobileconfig")!
+    private static let dnsServerURL = URL(string: "https://dns.nextdns.io/d37388")!
+    private static let configurationName = "AIM CORE"
 
-    @State private var downloading = false
+    @State private var busy = false
+    @State private var installed = false
     @State private var error: String?
+    @State private var showSuccess = false
 
     var body: some View {
         AIMGlass {
@@ -786,7 +790,7 @@ private struct AIMDNSInstaller: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
 
-                Text("Tap Install DNS to download the configuration profile. iOS will then hand the profile to the system for installation.")
+                Text("Install and manage the AIM CORE DNS configuration directly through iOS.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.72))
                     .multilineTextAlignment(.center)
@@ -796,8 +800,10 @@ private struct AIMDNSInstaller: View {
                     installDNS()
                 } label: {
                     Group {
-                        if downloading {
+                        if busy {
                             ProgressView().tint(.white)
+                        } else if installed {
+                            Text("DNS Installed")
                         } else {
                             Text("Install DNS")
                         }
@@ -815,7 +821,16 @@ private struct AIMDNSInstaller: View {
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                     )
                 }
-                .disabled(downloading)
+                .disabled(busy)
+
+                if installed && !busy {
+                    Button("Reset DNS") {
+                        removeDNS()
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AIMTheme.lightPurple)
+                    .disabled(busy)
+                }
 
                 if let error {
                     Text(error)
@@ -825,73 +840,133 @@ private struct AIMDNSInstaller: View {
                 }
             }
         }
+        .task {
+            loadDNSStatus()
+        }
+        .alert("DNS Installed Successfully", isPresented: $showSuccess) {
+            Button("Close", role: .cancel) {}
+        } message: {
+            Text("Your DNS configuration has been installed and is ready to use.")
+        }
+    }
+
+    private func loadDNSStatus() {
+        guard !busy else { return }
+
+        let manager = NEDNSSettingsManager.shared()
+        manager.loadFromPreferences { loadError in
+            DispatchQueue.main.async {
+                if let loadError {
+                    installed = false
+                    error = "DNS status could not be loaded: \(loadError.localizedDescription)"
+                    return
+                }
+
+                installed = Self.matchesExpectedConfiguration(manager)
+                error = nil
+            }
+        }
     }
 
     private func installDNS() {
-        downloading = true
+        busy = true
         error = nil
 
-        Task {
-            do {
-                var request = URLRequest(url: profileURL)
-                request.httpMethod = "GET"
-                request.cachePolicy = .reloadIgnoringLocalCacheData
+        let manager = NEDNSSettingsManager.shared()
+        manager.loadFromPreferences { loadError in
+            if let loadError {
+                finishWithError("DNS configuration could not be loaded: \(loadError.localizedDescription)")
+                return
+            }
 
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse,
-                      (200..<300).contains(http.statusCode),
-                      !data.isEmpty else {
-                    throw URLError(.badServerResponse)
+            let settings = NEDNSOverHTTPSSettings(servers: [])
+            settings.serverURL = Self.dnsServerURL
+
+            manager.localizedDescription = Self.configurationName
+            manager.dnsSettings = settings
+            manager.isEnabled = true
+
+            manager.saveToPreferences { saveError in
+                if let saveError {
+                    finishWithError("DNS installation failed: \(saveError.localizedDescription)")
+                    return
                 }
 
-                let fileURL = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("AIM_CORE (1).mobileconfig")
-                try? FileManager.default.removeItem(at: fileURL)
-                try data.write(to: fileURL, options: .atomic)
+                manager.loadFromPreferences { verifyError in
+                    if let verifyError {
+                        finishWithError("DNS installation could not be verified: \(verifyError.localizedDescription)")
+                        return
+                    }
 
-                await MainActor.run {
-                    downloading = false
-                    presentProfile(fileURL)
-                }
-            } catch {
-                await MainActor.run {
-                    downloading = false
-                    self.error = "DNS profile could not be downloaded."
+                    let verified = Self.matchesExpectedConfiguration(manager)
+                    DispatchQueue.main.async {
+                        busy = false
+
+                        guard verified else {
+                            installed = false
+                            error = "DNS installation could not be verified."
+                            return
+                        }
+
+                        installed = true
+                        error = nil
+                        showSuccess = true
+                    }
                 }
             }
         }
     }
 
-    private func presentProfile(_ fileURL: URL) {
-        guard let controller = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .flatMap({ $0.windows })
-            .first(where: { $0.isKeyWindow })?
-            .rootViewController else {
-            error = "Unable to open the DNS profile."
-            return
+    private func removeDNS() {
+        busy = true
+        error = nil
+
+        let manager = NEDNSSettingsManager.shared()
+        manager.loadFromPreferences { loadError in
+            if let loadError {
+                finishWithError("DNS configuration could not be loaded: \(loadError.localizedDescription)")
+                return
+            }
+
+            guard Self.matchesExpectedConfiguration(manager) else {
+                DispatchQueue.main.async {
+                    busy = false
+                    installed = false
+                }
+                return
+            }
+
+            manager.removeFromPreferences { removeError in
+                DispatchQueue.main.async {
+                    busy = false
+
+                    if let removeError {
+                        error = "DNS reset failed: \(removeError.localizedDescription)"
+                    } else {
+                        installed = false
+                        error = nil
+                    }
+                }
+            }
+        }
+    }
+
+    private func finishWithError(_ message: String) {
+        DispatchQueue.main.async {
+            busy = false
+            installed = false
+            error = message
+        }
+    }
+
+    private static func matchesExpectedConfiguration(_ manager: NEDNSSettingsManager) -> Bool {
+        guard manager.localizedDescription == configurationName,
+              let settings = manager.dnsSettings as? NEDNSOverHTTPSSettings,
+              settings.serverURL == dnsServerURL else {
+            return false
         }
 
-        let interaction = UIDocumentInteractionController(url: fileURL)
-        DNSDocumentPresenter.shared.controller = interaction
-        interaction.delegate = DNSDocumentPresenter.shared
-        interaction.presentPreview(animated: true)
-    }
-}
-
-private final class DNSDocumentPresenter: NSObject, UIDocumentInteractionControllerDelegate {
-    static let shared = DNSDocumentPresenter()
-
-    var controller: UIDocumentInteractionController?
-
-    func documentInteractionControllerViewControllerForPreview(
-        _ controller: UIDocumentInteractionController
-    ) -> UIViewController {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap { $0.windows }
-            .first(where: { $0.isKeyWindow })?
-            .rootViewController ?? UIViewController()
+        return true
     }
 }
 
