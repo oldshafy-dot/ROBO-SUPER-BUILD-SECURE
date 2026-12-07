@@ -1456,7 +1456,7 @@ private struct AIMDashboardNoticeOverlay: View {
                     .ignoresSafeArea()
 
                 GeometryReader { proxy in
-                    let width = min(proxy.size.width - 40, 420)
+                    let width = min(max(proxy.size.width - 64, 280), 400)
                     let height = min(max(proxy.size.height * 0.38, 270), 340)
 
                     ZStack(alignment: .topTrailing) {
@@ -1540,6 +1540,7 @@ private struct AIMDashboardNoticeOverlay: View {
                     }
                     .frame(width: width, height: height)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .padding(.horizontal, 32)
                 }
             }
             .transition(.opacity)
