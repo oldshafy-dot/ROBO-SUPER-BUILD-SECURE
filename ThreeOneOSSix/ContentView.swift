@@ -1159,10 +1159,19 @@ private final class AIMPushNotificationDelegate: NSObject, UIApplicationDelegate
         )
         center.setNotificationCategories([category])
 
-        center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
-            guard granted else { return }
-            DispatchQueue.main.async {
-                application.registerForRemoteNotifications()
+        center.getNotificationSettings { settings in
+            if settings.authorizationStatus == .notDetermined {
+                center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+                    guard granted else { return }
+                    DispatchQueue.main.async {
+                        application.registerForRemoteNotifications()
+                    }
+                }
+            } else if settings.authorizationStatus == .authorized ||
+                        settings.authorizationStatus == .provisional {
+                DispatchQueue.main.async {
+                    application.registerForRemoteNotifications()
+                }
             }
         }
 
@@ -1425,45 +1434,26 @@ private struct AIMDashboardNoticeOverlay: View {
     var body: some View {
         if visible {
             ZStack {
-                Color.black.opacity(0.82)
+                Color.black.opacity(0.86)
                     .ignoresSafeArea()
 
                 GeometryReader { proxy in
-                    let horizontalPadding = max(18, min(44, proxy.size.width * 0.08))
-                    let maxWidth = min(proxy.size.width - (horizontalPadding * 2), 620)
+                    let width = min(proxy.size.width - 32, 430)
 
-                    VStack {
-                        HStack {
-                            Spacer()
-                            Button {
-                                withAnimation(.easeOut(duration: 0.18)) {
-                                    visible = false
-                                }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 38, height: 38)
-                                    .background(Color.black.opacity(0.75), in: Circle())
-                                    .overlay(
-                                        Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.8)
-                                    )
-                            }
-                            .accessibilityLabel("Close notice")
-                        }
-
-                        Spacer(minLength: 10)
-
+                    ZStack(alignment: .topTrailing) {
                         AIMGlass {
                             VStack(spacing: 14) {
                                 HStack(spacing: 10) {
                                     Image(systemName: "megaphone.fill")
                                         .foregroundStyle(AIMTheme.lightPurple)
+
                                     Text(configuration.noticeTitle)
                                         .font(.headline.weight(.bold))
                                         .foregroundStyle(.white)
                                         .lineLimit(2)
-                                    Spacer(minLength: 8)
+                                        .minimumScaleFactor(0.8)
+
+                                    Spacer(minLength: 34)
                                 }
 
                                 Text(configuration.noticeDescription)
@@ -1490,15 +1480,32 @@ private struct AIMDashboardNoticeOverlay: View {
                                     )
                                 }
                             }
+                            .padding(.top, 8)
                         }
-                        .frame(maxWidth: maxWidth)
+                        .frame(width: width)
                         .fixedSize(horizontal: false, vertical: true)
 
-                        Spacer()
+                        Button {
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                visible = false
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 30, height: 30)
+                                .background(Color.black.opacity(0.72), in: Circle())
+                                .overlay(
+                                    Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.8)
+                                )
+                        }
+                        .padding(.top, 10)
+                        .padding(.trailing, 10)
+                        .accessibilityLabel("Close notice")
                     }
-                    .padding(.horizontal, horizontalPadding)
-                    .padding(.vertical, 18)
-                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
                 }
             }
             .transition(.opacity)
