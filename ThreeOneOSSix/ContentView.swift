@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import NetworkExtension
+import Combine
 
 private enum AIMLanguage: String, CaseIterable, Identifiable {
     case chinese = "zh-Hans"
@@ -90,6 +91,9 @@ struct ContentView: View {
 
     @State private var isCheckingLicense = true
     @State private var supported = true
+    @State private var dashboardConfiguration: AIMDashboardConfiguration?
+    @State private var dashboardLoading = true
+    @State private var dashboardError: String?
 
     private var language: AIMLanguage {
         AIMLanguage(rawValue: languageCode) ?? .english
@@ -97,20 +101,22 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if !supported {
-                AIMUnsupportedView(language: language)
-            } else if isCheckingLicense {
-                AIMVerificationView(language: language)
-            } else if !activated {
-                AIMLicenseView(language: language) {
-                    activated = true
+            if dashboardLoading {
+                AIMDashboardLoadingView()
+            } else if let dashboardConfiguration {
+                if dashboardConfiguration.emergencyEnabled {
+                    AIMDashboardEmergencyView(configuration: dashboardConfiguration)
+                } else if dashboardConfiguration.maintenanceEnabled {
+                    AIMDashboardMaintenanceView(configuration: dashboardConfiguration)
+                } else {
+                    normalContent
                 }
             } else {
-                AIMCoreHomeView(
-                    language: language,
-                    maskedKey: maskedKey,
-                    expiresAtString: expiresAtString,
-                    onSignOut: signOut
+                AIMDashboardUnavailableView(
+                    message: dashboardError ?? "Dashboard configuration is unavailable.",
+                    retry: {
+                        Task { await refreshDashboardConfiguration() }
+                    }
                 )
             }
         }
@@ -122,6 +128,60 @@ struct ContentView: View {
                 return
             }
             await verifySavedLicense()
+        }
+        .task {
+            await refreshDashboardLoop()
+        }
+    }
+
+    @ViewBuilder
+    private var normalContent: some View {
+        ZStack {
+            Group {
+                if !supported {
+                    AIMUnsupportedView(language: language)
+                } else if isCheckingLicense {
+                    AIMVerificationView(language: language)
+                } else if !activated {
+                    AIMLicenseView(language: language) {
+                        activated = true
+                    }
+                } else {
+                    AIMCoreHomeView(
+                        language: language,
+                        maskedKey: maskedKey,
+                        expiresAtString: expiresAtString,
+                        onSignOut: signOut
+                    )
+                }
+            }
+
+            if let configuration = dashboardConfiguration,
+               configuration.noticeEnabled {
+                AIMDashboardNoticeOverlay(configuration: configuration)
+            }
+        }
+    }
+
+    private func refreshDashboardLoop() async {
+        while !Task.isCancelled {
+            await refreshDashboardConfiguration()
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+        }
+    }
+
+    @MainActor
+    private func refreshDashboardConfiguration() async {
+        do {
+            let configuration = try await AIMDashboardAPI.fetchConfiguration()
+            dashboardConfiguration = configuration
+            dashboardError = nil
+            dashboardLoading = false
+        } catch {
+            dashboardError = error.localizedDescription
+            if dashboardConfiguration == nil {
+                dashboardLoading = false
+            }
         }
     }
 
@@ -1070,6 +1130,278 @@ private struct RoboOnlinePackage: Identifiable, Hashable {
         self.bundleID = bundleID
         self.category = category
         self.safetyStatus = safetyStatus
+    }
+}
+
+private struct AIMDashboardNotification: Codable, Identifiable {
+    let id: String
+    let title: String
+    let description: String
+    let buttonTitle: String?
+    let actionURL: URL?
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case description
+        case buttonTitle = "button_title"
+        case actionURL = "action_url"
+        case createdAt = "created_at"
+    }
+}
+
+private struct AIMDashboardConfiguration: Codable {
+    let appKey: String
+    let name: String
+    let status: String
+    let maintenanceEnabled: Bool
+    let maintenanceTitle: String
+    let maintenanceDescription: String
+    let emergencyEnabled: Bool
+    let emergencyTitle: String
+    let emergencyMessage: String
+    let noticeEnabled: Bool
+    let noticeTitle: String
+    let noticeDescription: String
+    let noticeButtonTitle: String
+    let noticeURL: URL?
+    let notifications: [AIMDashboardNotification]
+
+    enum CodingKeys: String, CodingKey {
+        case appKey = "app_key"
+        case name
+        case status
+        case maintenanceEnabled = "maintenance_enabled"
+        case maintenanceTitle = "maintenance_title"
+        case maintenanceDescription = "maintenance_description"
+        case emergencyEnabled = "emergency_enabled"
+        case emergencyTitle = "emergency_title"
+        case emergencyMessage = "emergency_message"
+        case noticeEnabled = "notice_enabled"
+        case noticeTitle = "notice_title"
+        case noticeDescription = "notice_description"
+        case noticeButtonTitle = "notice_button_title"
+        case noticeURL = "notice_url"
+        case notifications
+    }
+}
+
+private enum AIMDashboardAPI {
+    static let appKey = "sifuaimcore"
+    static let configurationURL = URL(string: "https://shafaycontroll.lovable.app/api/public/apps/sifuaimcore")!
+
+    static func fetchConfiguration() async throws -> AIMDashboardConfiguration {
+        var request = URLRequest(url: configurationURL)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 10
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw RoboAPIError.invalidResponse
+        }
+
+        guard (200..<300).contains(http.statusCode) else {
+            throw RoboAPIError.server("Dashboard request failed (HTTP \(http.statusCode)).")
+        }
+
+        let configuration: AIMDashboardConfiguration
+        do {
+            configuration = try JSONDecoder().decode(AIMDashboardConfiguration.self, from: data)
+        } catch {
+            throw RoboAPIError.server("Dashboard returned an invalid configuration.")
+        }
+
+        guard configuration.appKey == appKey else {
+            throw RoboAPIError.server("Dashboard app identifier mismatch.")
+        }
+
+        guard configuration.status.lowercased() == "online" else {
+            throw RoboAPIError.server("Dashboard reports this app as offline.")
+        }
+
+        guard configuration.noticeEnabled == false || configuration.noticeURL?.scheme?.lowercased() == "https" else {
+            throw RoboAPIError.server("Dashboard notice URL is invalid.")
+        }
+
+        return configuration
+    }
+}
+
+private struct AIMDashboardLoadingView: View {
+    var body: some View {
+        ZStack {
+            AIMWallpaperBackground()
+            VStack(spacing: 16) {
+                ProgressView()
+                    .tint(AIMTheme.lightPurple)
+                Text("Checking app control server…")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+            }
+        }
+    }
+}
+
+private struct AIMDashboardUnavailableView: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        ZStack {
+            AIMWallpaperBackground()
+            AIMGlass {
+                VStack(spacing: 14) {
+                    Image(systemName: "network.slash")
+                        .font(.system(size: 42, weight: .semibold))
+                        .foregroundStyle(AIMTheme.lightPurple)
+
+                    Text("App Control Unavailable")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.white)
+
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .multilineTextAlignment(.center)
+
+                    Button("Retry", action: retry)
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(
+                            LinearGradient(
+                                colors: [AIMTheme.lightPurple, AIMTheme.purple],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        )
+                }
+            }
+            .padding(24)
+        }
+    }
+}
+
+private struct AIMDashboardMaintenanceView: View {
+    let configuration: AIMDashboardConfiguration
+
+    var body: some View {
+        ZStack {
+            AIMWallpaperBackground()
+            AIMGlass {
+                VStack(spacing: 16) {
+                    Image(systemName: "wrench.and.screwdriver.fill")
+                        .font(.system(size: 46, weight: .bold))
+                        .foregroundStyle(.yellow)
+
+                    Text(configuration.maintenanceTitle)
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+
+                    Text(configuration.maintenanceDescription)
+                        .font(.headline)
+                        .foregroundStyle(.white.opacity(0.78))
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .padding(24)
+        }
+    }
+}
+
+private struct AIMDashboardEmergencyView: View {
+    let configuration: AIMDashboardConfiguration
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            AIMStarField()
+            AIMGlass {
+                VStack(spacing: 16) {
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 48, weight: .bold))
+                        .foregroundStyle(.red)
+
+                    Text(configuration.emergencyTitle)
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+
+                    Text(configuration.emergencyMessage)
+                        .font(.headline)
+                        .foregroundStyle(.white.opacity(0.82))
+                        .multilineTextAlignment(.center)
+
+                    Text("The app is locked until the server disables this state.")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.58))
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .padding(24)
+        }
+    }
+}
+
+private struct AIMDashboardNoticeOverlay: View {
+    let configuration: AIMDashboardConfiguration
+    @State private var visible = true
+
+    var body: some View {
+        if visible {
+            VStack {
+                Spacer()
+
+                AIMGlass {
+                    VStack(spacing: 10) {
+                        HStack {
+                            Text(configuration.noticeTitle)
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                            Spacer()
+                            Button {
+                                visible = false
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .foregroundStyle(.white.opacity(0.7))
+                            }
+                        }
+
+                        Text(configuration.noticeDescription)
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.78))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        if let url = configuration.noticeURL {
+                            Button(configuration.noticeButtonTitle) {
+                                UIApplication.shared.open(url)
+                            }
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(
+                                LinearGradient(
+                                    colors: [AIMTheme.lightPurple, AIMTheme.purple],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            )
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 18)
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
     }
 }
 
