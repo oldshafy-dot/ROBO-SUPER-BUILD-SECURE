@@ -1452,79 +1452,91 @@ private struct AIMDashboardNoticeOverlay: View {
     var body: some View {
         if visible {
             ZStack {
-                Color.black.opacity(0.86)
+                Color.black.opacity(0.62)
                     .ignoresSafeArea()
 
                 GeometryReader { proxy in
-                    let width = min(proxy.size.width - 32, 430)
-                    let height = min(max(proxy.size.height - 48, 240), 320)
+                    let width = min(proxy.size.width - 40, 420)
+                    let height = min(max(proxy.size.height * 0.38, 270), 340)
 
-                    VStack {
-                        ZStack(alignment: .topTrailing) {
-                            AIMGlass {
-                                ScrollView(showsIndicators: false) {
-                                    VStack(spacing: 14) {
-                                        HStack(spacing: 10) {
-                                            Image(systemName: "megaphone.fill")
-                                                .foregroundStyle(AIMTheme.lightPurple)
+                    ZStack(alignment: .topTrailing) {
+                        AIMGlass {
+                            VStack(spacing: 0) {
+                                VStack(spacing: 10) {
+                                    Text(configuration.noticeTitle)
+                                        .font(.system(size: 25, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .multilineTextAlignment(.center)
+                                        .lineLimit(2)
+                                        .minimumScaleFactor(0.8)
 
-                                            Text(configuration.noticeTitle)
-                                                .font(.headline.weight(.bold))
-                                                .foregroundStyle(.white)
-                                                .lineLimit(2)
-                                                .minimumScaleFactor(0.75)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
+                                    Text(configuration.noticeDescription)
+                                        .font(.system(size: 16, weight: .regular))
+                                        .foregroundStyle(.white.opacity(0.78))
+                                        .multilineTextAlignment(.center)
+                                        .lineLimit(5)
+                                        .minimumScaleFactor(0.8)
+                                        .padding(.horizontal, 12)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 28)
+                                .padding(.horizontal, 24)
+                                .padding(.bottom, 22)
 
-                                        Text(configuration.noticeDescription)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.white.opacity(0.82))
-                                            .multilineTextAlignment(.leading)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                Rectangle()
+                                    .fill(Color.white.opacity(0.14))
+                                    .frame(height: 1)
 
-                                        if let url = configuration.noticeURL {
-                                            Button(configuration.noticeButtonTitle) {
-                                                UIApplication.shared.open(url)
-                                            }
-                                            .font(.headline.weight(.bold))
+                                if let url = configuration.noticeURL {
+                                    Button {
+                                        UIApplication.shared.open(url)
+                                    } label: {
+                                        Text(configuration.noticeButtonTitle)
+                                            .font(.system(size: 18, weight: .bold))
                                             .foregroundStyle(.white)
                                             .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 13)
+                                            .frame(height: 58)
                                             .background(
                                                 LinearGradient(
                                                     colors: [AIMTheme.lightPurple, AIMTheme.purple],
-                                                    startPoint: .topLeading,
-                                                    endPoint: .bottomTrailing
+                                                    startPoint: .leading,
+                                                    endPoint: .trailing
                                                 ),
-                                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                                             )
-                                        }
                                     }
                                     .padding(.horizontal, 18)
                                     .padding(.vertical, 18)
                                 }
                             }
-                            .frame(width: width, height: height)
-                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .clipped()
-
-                            Button {
-                                withAnimation(.easeOut(duration: 0.18)) {
-                                    visible = false
-                                }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 30, height: 30)
-                                    .background(Color.black.opacity(0.72), in: Circle())
-                                    .overlay(
-                                        Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.8)
-                                    )
-                            }
-                            .padding(10)
-                            .accessibilityLabel("Close notice")
                         }
+                        .frame(width: width, height: height)
+                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                .stroke(Color.white.opacity(0.18), lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.35), radius: 24, y: 12)
+
+                        Button {
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                visible = false
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 38, height: 38)
+                                .background(
+                                    Color.black.opacity(0.34),
+                                    in: Circle()
+                                )
+                                .overlay(
+                                    Circle().stroke(Color.white.opacity(0.18), lineWidth: 1)
+                                )
+                        }
+                        .padding(10)
+                        .accessibilityLabel("Close notice")
                     }
                     .frame(width: width, height: height)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
