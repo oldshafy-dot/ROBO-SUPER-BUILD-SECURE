@@ -1505,7 +1505,7 @@ private struct AIMDashboardNoticeOverlay: View {
                             }
                             .scrollBounceBehavior(.basedOnSize)
                         }
-                        .frame(width: width, maxHeight: maxHeight)
+                        .frame(minWidth: width, idealWidth: width, maxWidth: width, minHeight: 0, idealHeight: nil, maxHeight: maxHeight)
 
                         Button {
                             withAnimation(.easeOut(duration: 0.18)) {
