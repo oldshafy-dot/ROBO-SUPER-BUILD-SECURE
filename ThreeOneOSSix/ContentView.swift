@@ -214,15 +214,6 @@ struct ContentView: View {
         UserDefaults.standard.removeObject(forKey: "robo.refreshToken")
     }
 
-    private func openBuyKeyTelegram() {
-        var components = URLComponents(string: "https://t.me/SIFU_IOS")
-        components?.queryItems = [
-            URLQueryItem(name: "text", value: "I want to buy key")
-        ]
-
-        guard let url = components?.url else { return }
-        UIApplication.shared.open(url)
-    }
 }
 
 private struct AIMLanguageButton: View {
@@ -523,6 +514,16 @@ private struct AIMLicenseView: View {
         }
     }
 }
+    private func openBuyKeyTelegram() {
+        var components = URLComponents(string: "https://t.me/SIFU_IOS")
+        components?.queryItems = [
+            URLQueryItem(name: "text", value: "I want to buy key")
+        ]
+
+        guard let url = components?.url else { return }
+        UIApplication.shared.open(url)
+    }
+
 
 private struct AIMCoreHomeView: View {
     let language: AIMLanguage
