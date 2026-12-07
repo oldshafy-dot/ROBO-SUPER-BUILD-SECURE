@@ -1452,8 +1452,11 @@ private struct AIMDashboardNoticeOverlay: View {
     var body: some View {
         if visible {
             ZStack {
-                Color.black.opacity(0.62)
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Color.black.opacity(0.72))
                     .ignoresSafeArea()
+                    .blur(radius: 0.2)
 
                 GeometryReader { proxy in
                     let width = min(max(proxy.size.width - 64, 280), 400)
