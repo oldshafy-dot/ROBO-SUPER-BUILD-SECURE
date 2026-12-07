@@ -158,7 +158,8 @@ struct ContentView: View {
                 }
             }
 
-            if let configuration = dashboardConfiguration,
+            if activated,
+               let configuration = dashboardConfiguration,
                configuration.noticeEnabled {
                 AIMDashboardNoticeOverlay(configuration: configuration)
             }
@@ -1455,52 +1456,56 @@ private struct AIMDashboardNoticeOverlay: View {
                     .ignoresSafeArea()
 
                 GeometryReader { proxy in
-                    let width = min(proxy.size.width - 32, 430)
+                    let width = min(max(proxy.size.width - 32, 280), 430)
+                    let maxHeight = max(proxy.size.height - 48, 220)
 
                     ZStack(alignment: .topTrailing) {
                         AIMGlass {
-                            VStack(spacing: 14) {
-                                HStack(spacing: 10) {
-                                    Image(systemName: "megaphone.fill")
-                                        .foregroundStyle(AIMTheme.lightPurple)
+                            ScrollView(showsIndicators: false) {
+                                VStack(spacing: 14) {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "megaphone.fill")
+                                            .foregroundStyle(AIMTheme.lightPurple)
 
-                                    Text(configuration.noticeTitle)
+                                        Text(configuration.noticeTitle)
+                                            .font(.headline.weight(.bold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(2)
+                                            .minimumScaleFactor(0.75)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                                        Spacer(minLength: 34)
+                                    }
+
+                                    Text(configuration.noticeDescription)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.white.opacity(0.82))
+                                        .multilineTextAlignment(.leading)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                                    if let url = configuration.noticeURL {
+                                        Button(configuration.noticeButtonTitle) {
+                                            UIApplication.shared.open(url)
+                                        }
                                         .font(.headline.weight(.bold))
                                         .foregroundStyle(.white)
-                                        .lineLimit(2)
-                                        .minimumScaleFactor(0.8)
-
-                                    Spacer(minLength: 34)
-                                }
-
-                                Text(configuration.noticeDescription)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white.opacity(0.82))
-                                    .multilineTextAlignment(.leading)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                                if let url = configuration.noticeURL {
-                                    Button(configuration.noticeButtonTitle) {
-                                        UIApplication.shared.open(url)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 13)
+                                        .background(
+                                            LinearGradient(
+                                                colors: [AIMTheme.lightPurple, AIMTheme.purple],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            ),
+                                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        )
                                     }
-                                    .font(.headline.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 13)
-                                    .background(
-                                        LinearGradient(
-                                            colors: [AIMTheme.lightPurple, AIMTheme.purple],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        ),
-                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    )
                                 }
+                                .padding(.top, 8)
                             }
-                            .padding(.top, 8)
+                            .scrollBounceBehavior(.basedOnSize)
                         }
-                        .frame(width: width)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: width, maxHeight: maxHeight)
 
                         Button {
                             withAnimation(.easeOut(duration: 0.18)) {
@@ -1522,7 +1527,7 @@ private struct AIMDashboardNoticeOverlay: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 16)
+                    .padding(.vertical, 24)
                 }
             }
             .transition(.opacity)
