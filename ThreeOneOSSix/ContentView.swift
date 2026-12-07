@@ -213,6 +213,16 @@ struct ContentView: View {
         UserDefaults.standard.removeObject(forKey: "robo.accessToken")
         UserDefaults.standard.removeObject(forKey: "robo.refreshToken")
     }
+
+    private func openBuyKeyTelegram() {
+        var components = URLComponents(string: "https://t.me/SIFU_IOS")
+        components?.queryItems = [
+            URLQueryItem(name: "text", value: "I want to buy key")
+        ]
+
+        guard let url = components?.url else { return }
+        UIApplication.shared.open(url)
+    }
 }
 
 private struct AIMLanguageButton: View {
@@ -397,6 +407,7 @@ private struct AIMLicenseView: View {
     @State private var key = ""
     @State private var loading = false
     @State private var error: String?
+    @State private var hasOpenedBuyTelegram = false
 
     var body: some View {
         ZStack {
@@ -502,6 +513,11 @@ private struct AIMLicenseView: View {
                 await MainActor.run {
                     loading = false
                     self.error = error.localizedDescription
+
+                    if !hasOpenedBuyTelegram {
+                        hasOpenedBuyTelegram = true
+                        openBuyKeyTelegram()
+                    }
                 }
             }
         }
