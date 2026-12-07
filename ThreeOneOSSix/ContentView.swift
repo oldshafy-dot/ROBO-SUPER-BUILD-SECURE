@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import NetworkExtension
 import Combine
+import UserNotifications
 
 private enum AIMLanguage: String, CaseIterable, Identifiable {
     case chinese = "zh-Hans"
@@ -82,6 +83,7 @@ private enum AIMText {
 }
 
 struct ContentView: View {
+    @UIApplicationDelegateAdaptor(AIMPushNotificationDelegate.self) private var pushNotificationDelegate
     @EnvironmentObject private var appState: AppState
     @AppStorage("robo.activated") private var activated = false
     @AppStorage("robo.licenseKey") private var licenseKey = ""
@@ -1133,6 +1135,73 @@ private struct RoboOnlinePackage: Identifiable, Hashable {
     }
 }
 
+private final class AIMPushNotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    static let openCategory = "AIMCORE_NOTIFICATION_OPEN"
+    static let openAction = "AIMCORE_NOTIFICATION_OPEN_ACTION"
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+
+        let openAction = UNNotificationAction(
+            identifier: Self.openAction,
+            title: "Open",
+            options: [.foreground]
+        )
+        let category = UNNotificationCategory(
+            identifier: Self.openCategory,
+            actions: [openAction],
+            intentIdentifiers: [],
+            options: []
+        )
+        center.setNotificationCategories([category])
+
+        center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+            guard granted else { return }
+            DispatchQueue.main.async {
+                application.registerForRemoteNotifications()
+            }
+        }
+
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let token = deviceToken.map { String(format: "%02x", $0) }.joined()
+        UserDefaults.standard.set(token, forKey: "aimcore.apnsDeviceToken")
+        log("push: APNs device token registered")
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        log("push: APNs registration failed — \\(error.localizedDescription)")
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .badge])
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let userInfo = response.notification.request.content.userInfo
+        if let urlString = userInfo["action_url"] as? String,
+           let url = URL(string: urlString),
+           ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+            UIApplication.shared.open(url)
+        }
+        completionHandler()
+    }
+}
+
 private struct AIMDashboardNotification: Codable, Identifiable {
     let id: String
     let title: String
@@ -1355,52 +1424,85 @@ private struct AIMDashboardNoticeOverlay: View {
 
     var body: some View {
         if visible {
-            VStack {
-                Spacer()
+            ZStack {
+                Color.black.opacity(0.82)
+                    .ignoresSafeArea()
 
-                AIMGlass {
-                    VStack(spacing: 10) {
+                GeometryReader { proxy in
+                    let horizontalPadding = max(18, min(44, proxy.size.width * 0.08))
+                    let maxWidth = min(proxy.size.width - (horizontalPadding * 2), 620)
+
+                    VStack {
                         HStack {
-                            Text(configuration.noticeTitle)
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
                             Spacer()
                             Button {
-                                visible = false
+                                withAnimation(.easeOut(duration: 0.18)) {
+                                    visible = false
+                                }
                             } label: {
                                 Image(systemName: "xmark")
-                                    .foregroundStyle(.white.opacity(0.7))
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 38, height: 38)
+                                    .background(Color.black.opacity(0.75), in: Circle())
+                                    .overlay(
+                                        Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.8)
+                                    )
                             }
+                            .accessibilityLabel("Close notice")
                         }
 
-                        Text(configuration.noticeDescription)
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.78))
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Spacer(minLength: 10)
 
-                        if let url = configuration.noticeURL {
-                            Button(configuration.noticeButtonTitle) {
-                                UIApplication.shared.open(url)
+                        AIMGlass {
+                            VStack(spacing: 14) {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "megaphone.fill")
+                                        .foregroundStyle(AIMTheme.lightPurple)
+                                    Text(configuration.noticeTitle)
+                                        .font(.headline.weight(.bold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(2)
+                                    Spacer(minLength: 8)
+                                }
+
+                                Text(configuration.noticeDescription)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.white.opacity(0.82))
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                                if let url = configuration.noticeURL {
+                                    Button(configuration.noticeButtonTitle) {
+                                        UIApplication.shared.open(url)
+                                    }
+                                    .font(.headline.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 13)
+                                    .background(
+                                        LinearGradient(
+                                            colors: [AIMTheme.lightPurple, AIMTheme.purple],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        ),
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    )
+                                }
                             }
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(
-                                LinearGradient(
-                                    colors: [AIMTheme.lightPurple, AIMTheme.purple],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            )
                         }
+                        .frame(maxWidth: maxWidth)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                        Spacer()
                     }
+                    .padding(.horizontal, horizontalPadding)
+                    .padding(.vertical, 18)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 18)
             }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.opacity)
+            .zIndex(100)
         }
     }
 }
