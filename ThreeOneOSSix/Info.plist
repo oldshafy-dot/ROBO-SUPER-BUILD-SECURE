@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>NSUserNotificationUsageDescription</key>
+	<string>AIM CORE uses notifications for important app updates and announcements.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Aim Core</string>
 	<key>CFBundleDocumentTypes</key>
