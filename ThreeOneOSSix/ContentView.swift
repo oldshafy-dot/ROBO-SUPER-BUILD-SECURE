@@ -1503,7 +1503,6 @@ private struct AIMDashboardNoticeOverlay: View {
                                 }
                                 .padding(.top, 8)
                             }
-                            .scrollBounceBehavior(.basedOnSize)
                         }
                         .frame(minWidth: width, idealWidth: width, maxWidth: width, minHeight: 0, idealHeight: nil, maxHeight: maxHeight)
 
